@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letterboxd Higher or Lower</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #00e054;
+    --gold: #f5c518;
+    --dark: #0a0a0f;
+    --panel: #111118;
+    --border: rgba(255,255,255,0.07);
+    --text: #f0f0f5;
+    --muted: rgba(240,240,245,0.45);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  #header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    height: 60px;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  #logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: var(--green);
+  }
+
+  #score-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  #score-display span {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    color: var(--text);
+    letter-spacing: 1px;
+  }
+
+  #high-score-display {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  #high-score-display b {
+    color: var(--gold);
+  }
+
+  /* MAIN GAME AREA */
+  #game {
+    display: flex;
+    height: 100vh;
+    padding-top: 60px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.5s cubic-bezier(0.77,0,0.175,1);
+  }
+
+  /* PANELS */
+  .panel {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .panel-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: brightness(0.28) saturate(1.4);
+    transition: filter 0.4s;
+  }
+
+  .panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.5) 100%);
+    pointer-events: none;
+  }
+
+  .panel-content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 40px 48px;
+    max-width: 460px;
+  }
+
+  .movie-rank-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  .movie-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(28px, 3.5vw, 52px);
+    line-height: 1.05;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 20px rgba(0,0,0,0.8);
+  }
+
+  .movie-year {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 28px;
+    font-weight: 300;
+  }
+
+  .rank-reveal {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(54px, 7vw, 100px);
+    line-height: 1;
+    color: var(--green);
+    text-shadow: 0 0 60px rgba(0,224,84,0.5);
+    letter-spacing: 2px;
+    opacity: 0;
+    transform: scale(0.7);
+    transition: opacity 0.4s, transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .rank-reveal.shown {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .rank-suffix {
+    font-size: 0.4em;
+    opacity: 0.7;
+    vertical-align: super;
+  }
+
+  /* LEFT PANEL – fixed movie */
+  #left-panel .known-rank {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(54px, 7vw, 100px);
+    line-height: 1;
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-shadow: 0 0 60px rgba(245,197,24,0.45);
+  }
+
+  /* BUTTONS */
+  .btn-group {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 28px;
+  }
+
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    padding: 14px 36px;
+    border-radius: 4px;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .btn:hover::after { opacity: 0.1; }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-higher {
+    background: var(--green);
+    color: #000;
+    box-shadow: 0 4px 30px rgba(0,224,84,0.35);
+  }
+
+  .btn-lower {
+    background: #e84b4b;
+    color: #fff;
+    box-shadow: 0 4px 30px rgba(232,75,75,0.35);
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* DIVIDER */
+  #divider {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    pointer-events: none;
+  }
+
+  #divider-line {
+    width: 1px;
+    height: calc(50vh - 80px);
+    background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.18), transparent);
+  }
+
+  #vs-badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--dark);
+    border: 1px solid rgba(255,255,255,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  #divider-line-bottom {
+    width: 1px;
+    height: calc(50vh - 80px);
+    background: linear-gradient(to bottom, rgba(255,255,255,0.18), transparent);
+  }
+
+  /* FEEDBACK OVERLAY */
+  #feedback {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  #feedback.show { opacity: 1; }
+
+  #feedback-inner {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    letter-spacing: 4px;
+    text-shadow: 0 4px 40px rgba(0,0,0,0.8);
+  }
+
+  #feedback-inner.correct { color: var(--green); }
+  #feedback-inner.wrong { color: #e84b4b; }
+
+  /* GAME OVER */
+  #game-over {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(10,10,15,0.97);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+    padding: 40px;
+  }
+
+  #game-over.show { display: flex; }
+
+  #game-over h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 8vw, 96px);
+    color: #e84b4b;
+    letter-spacing: 4px;
+    text-shadow: 0 0 80px rgba(232,75,75,0.4);
+  }
+
+  #game-over .score-big {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(80px, 14vw, 160px);
+    line-height: 1;
+    color: var(--green);
+    letter-spacing: 2px;
+    text-shadow: 0 0 80px rgba(0,224,84,0.4);
+  }
+
+  #game-over .score-label {
+    font-size: 14px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  #game-over .high-score-line {
+    color: var(--gold);
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  #game-over .high-score-line span {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+  }
+
+  .btn-play-again {
+    margin-top: 12px;
+    background: var(--green);
+    color: #000;
+    border: none;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 3px;
+    padding: 18px 56px;
+    border-radius: 4px;
+    box-shadow: 0 4px 40px rgba(0,224,84,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+
+  .btn-play-again:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 50px rgba(0,224,84,0.5);
+  }
+
+  /* LETTERBOXD LINK */
+  .lbxd-link {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 1px;
+    transition: color 0.2s;
+  }
+
+  .lbxd-link:hover { color: var(--green); }
+
+  /* SLIDE TRANSITION */
+  #game.sliding {
+    animation: slideLeft 0.55s cubic-bezier(0.77,0,0.175,1) forwards;
+  }
+
+  @keyframes slideLeft {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* NEW BEST badge */
+  #new-best {
+    position: fixed;
+    top: 80px;
+    right: 32px;
+    z-index: 101;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--dark);
+    background: var(--gold);
+    padding: 6px 14px;
+    border-radius: 3px;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+  }
+
+  #new-best.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* INTRO */
+  #intro {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    background: var(--dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+    padding: 40px;
+  }
+
+  #intro h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(40px, 7vw, 88px);
+    letter-spacing: 4px;
+    line-height: 1;
+  }
+
+  #intro h1 span { color: var(--green); }
+
+  #intro p {
+    max-width: 520px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  #intro p strong { color: var(--text); }
+
+  .btn-start {
+    margin-top: 8px;
+    background: var(--green);
+    color: #000;
+    border: none;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 3px;
+    padding: 18px 56px;
+    border-radius: 4px;
+    box-shadow: 0 4px 40px rgba(0,224,84,0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+
+  .btn-start:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 50px rgba(0,224,84,0.5);
+  }
+
+  .lbxd-badge {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .lbxd-badge b { color: var(--green); }
+
+  /* SAME RANK message */
+  #same-rank-note {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    z-index: 150;
+    background: rgba(245,197,24,0.12);
+    border: 1px solid rgba(245,197,24,0.3);
+    color: var(--gold);
+    font-size: 13px;
+    letter-spacing: 1px;
+    padding: 10px 24px;
+    border-radius: 4px;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  #same-rank-note.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 600px) {
+    #game { flex-direction: column; }
+    #divider { flex-direction: row; top: 50%; left: 50%; }
+    #divider-line, #divider-line-bottom { width: calc(50vw - 50px); height: 1px; }
+    .panel-content { padding: 24px 24px; }
+    .movie-title { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- INTRO SCREEN -->
+<div id="intro">
+  <div class="lbxd-badge">LETTERBOXD TOP 500</div>
+  <h1>HIGHER<br>OR <span>LOWER</span></h1>
+  <p>
+    Two films from the Letterboxd Top 500. Guess whether the second film is ranked
+    <strong>higher</strong> (closer to #1) or <strong>lower</strong> (closer to #500) than the first.
+    How far can you go?
+  </p>
+  <button class="btn-start" onclick="startGame()">PLAY</button>
+  <div class="lbxd-badge">Data from <b>Letterboxd</b> · March 2025</div>
+</div>
+
+<!-- HEADER -->
+<div id="header">
+  <div id="logo">🎬 HIGHER OR LOWER</div>
+  <div id="score-display">STREAK <span id="score-num">0</span></div>
+  <div id="high-score-display">BEST <b id="best-num">0</b></div>
+</div>
+
+<!-- GAME -->
+<div id="game">
+  <!-- LEFT (known) -->
+  <div class="panel" id="left-panel">
+    <div class="panel-bg" id="left-bg"></div>
+    <div class="panel-content">
+      <div class="movie-rank-label">Ranked</div>
+      <div class="known-rank" id="left-rank">#1</div>
+      <div class="movie-title" id="left-title">Harakiri</div>
+      <div class="movie-year" id="left-year">1962</div>
+      <a class="lbxd-link" id="left-link" href="#" target="_blank" style="visibility:hidden;">View on Letterboxd ↗</a>
+    </div>
+  </div>
+
+  <!-- RIGHT (guess) -->
+  <div class="panel" id="right-panel">
+    <div class="panel-bg" id="right-bg"></div>
+    <div class="panel-content">
+      <div class="movie-rank-label">Is ranked...</div>
+      <div class="rank-reveal" id="right-rank-reveal"></div>
+      <div class="movie-title" id="right-title">12 Angry Men</div>
+      <div class="movie-year" id="right-year">1957</div>
+      <div class="btn-group">
+        <button class="btn btn-higher" id="btn-higher" onclick="guess('higher')">▲ HIGHER</button>
+        <button class="btn btn-lower" id="btn-lower" onclick="guess('lower')">▼ LOWER</button>
+      </div>
+      <a class="lbxd-link" id="right-link" href="#" target="_blank" style="margin-top:14px;visibility:hidden;">View on Letterboxd ↗</a>
+    </div>
+  </div>
+</div>
+
+<!-- DIVIDER -->
+<div id="divider">
+  <div id="divider-line"></div>
+  <div id="vs-badge">VS</div>
+  <div id="divider-line-bottom"></div>
+</div>
+
+<!-- FEEDBACK -->
+<div id="feedback">
+  <div id="feedback-inner"></div>
+</div>
+
+<!-- NEW BEST -->
+<div id="new-best">🏆 NEW BEST!</div>
+
+<!-- SAME RANK NOTE -->
+<div id="same-rank-note">Same rank — counts as correct!</div>
+
+<!-- GAME OVER -->
+<div id="game-over">
+  <h1>GAME OVER</h1>
+  <div class="score-label">Your streak</div>
+  <div class="score-big" id="final-score">0</div>
+  <div class="high-score-line" id="highscore-line">Best: <span id="final-best">0</span></div>
+  <button class="btn-play-again" onclick="startGame()">PLAY AGAIN</button>
+  <div id="movies-seen-wrap" style="margin-top:8px;width:100%;max-width:520px;">
+    <div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;">Movies This Round</div>
+    <ol id="movies-seen-list" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;padding-right:4px;"></ol>
+  </div>
+</div>
+
+<script>
+const MOVIES = [{"img":"https://a.ltrbxd.com/resized/film-poster/4/3/0/1/5/43015-harakiri-0-125-0-187-crop.jpg?v=007080a0fb","url":"https://letterboxd.com/film/harakiri/","title":"Harakiri (1962)","rank":1,"rating":4.7},{"img":"https://a.ltrbxd.com/resized/film-poster/2/9/1/0/8/29108-the-human-condition-iii-a-soldier-s-prayer-0-125-0-187-crop.jpg?v=8e7743b177","url":"https://letterboxd.com/film/the-human-condition-iii-a-soldiers-prayer/","title":"The Human Condition III: A Soldier's Prayer (1961)","rank":2,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/0/0/51700-12-angry-men-0-125-0-187-crop.jpg?v=b8aaf291a9","url":"https://letterboxd.com/film/12-angry-men/","title":"12 Angry Men (1957)","rank":3,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/1/9/2/36192-come-and-see-0-125-0-187-crop.jpg?v=741b0269bb","url":"https://letterboxd.com/film/come-and-see/","title":"Come and See (1985)","rank":4,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/sm/upload/ji/5q/0k/rv/v6xrz4fr92KY1oNC3HsEvrsvR1n-0-125-0-187-crop.jpg?v=973d70bb0c","url":"https://letterboxd.com/film/seven-samurai/","title":"Seven Samurai (1954)","rank":5,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/sm/upload/do/zm/ur/ug/dgnyE40yWdI7gbaHmmB5yCCIVpI-0-125-0-187-crop.jpg?v=b0fd9f50fd","url":"https://letterboxd.com/film/high-and-low/","title":"High and Low (1963)","rank":6,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/1/6/51816-the-godfather-part-ii-0-125-0-187-crop.jpg?v=6a49853f25","url":"https://letterboxd.com/film/the-godfather-part-ii/","title":"The Godfather Part II (1974)","rank":7,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/sm/upload/7l/hn/46/uz/zGINvGjdlO6TJRu9wESQvWlOKVT-0-125-0-187-crop.jpg?v=8736d1c395","url":"https://letterboxd.com/film/the-shawshank-redemption/","title":"The Shawshank Redemption (1994)","rank":8,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/film-poster/3/1/3/6/3/31363-the-human-condition-i-no-greater-love-0-125-0-187-crop.jpg?v=ef88d3ae25","url":"https://letterboxd.com/film/the-human-condition-i-no-greater-love/","title":"The Human Condition I: No Greater Love (1959)","rank":9,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/2/3/51523-city-of-god-0-125-0-187-crop.jpg?v=7517ea94ce","url":"https://letterboxd.com/film/city-of-god/","title":"City of God (2002)","rank":10,"rating":4.6},{"img":"https://a.ltrbxd.com/resized/sm/upload/zs/nt/u4/uz/xieWkPAgQrrk5wOyncayPd65hrp-0-125-0-187-crop.jpg?v=4c89d05285","url":"https://letterboxd.com/film/the-lord-of-the-rings-the-return-of-the-king/","title":"The Lord of the Rings: The Return of the King (2003)","rank":11,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/sm/upload/bz/1x/em/jr/yPisjyLweCl1tbgwgtzBCNCBle-0-125-0-187-crop.jpg?v=ca5215c5a9","url":"https://letterboxd.com/film/schindlers-list/","title":"Schindler's List (1993)","rank":12,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/sm/upload/7s/h0/6e/0f/hhsYCYVPy1V0eTjkGNGdvpDO2qk-0-125-0-187-crop.jpg?v=f8d5b0fe80","url":"https://letterboxd.com/film/yi-yi/","title":"Yi Yi (2000)","rank":13,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/6/4/0/6/426406-parasite-0-125-0-187-crop.jpg?v=8f5653f710","url":"https://letterboxd.com/film/parasite-2019/","title":"Parasite (2019)","rank":14,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/1/8/51818-the-godfather-0-125-0-187-crop.jpg?v=bca8b67402","url":"https://letterboxd.com/film/the-godfather/","title":"The Godfather (1972)","rank":15,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/5/9/5/49595-ikiru-0-125-0-187-crop.jpg?v=3b6666bd18","url":"https://letterboxd.com/film/ikiru/","title":"Ikiru (1952)","rank":16,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/sm/upload/h6/yo/p7/1t/ran-0-125-0-187-crop.jpg?v=3cabb176dc","url":"https://letterboxd.com/film/ran/","title":"Ran (1985)","rank":17,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/6/6/51666-the-good-the-bad-and-the-ugly-0-125-0-187-crop.jpg?v=9474a84e63","url":"https://letterboxd.com/film/the-good-the-bad-and-the-ugly/","title":"The Good, the Bad and the Ugly (1966)","rank":18,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/4/9/3/45493-cinema-paradiso-0-125-0-187-crop.jpg?v=8e66264ed4","url":"https://letterboxd.com/film/cinema-paradiso/","title":"Cinema Paradiso (1988)","rank":19,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/0/1/2/33012-le-trou-0-125-0-187-crop.jpg?v=2d0ada5a48","url":"https://letterboxd.com/film/le-trou/","title":"Le Trou (1960)","rank":20,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/8/4/51684-la-haine-0-125-0-187-crop.jpg?v=b6677cc136","url":"https://letterboxd.com/film/la-haine/","title":"La Haine (1995)","rank":21,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/0/8/9/42089-a-brighter-summer-day-0-125-0-187-crop.jpg?v=8812319159","url":"https://letterboxd.com/film/a-brighter-summer-day/","title":"A Brighter Summer Day (1991)","rank":22,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/sm/upload/dr/d3/nw/gv/m4I32itPMlRWqWJamFAwFDbrBXp-0-125-0-187-crop.jpg?v=45433653ca","url":"https://letterboxd.com/film/autumn-sonata/","title":"Autumn Sonata (1978)","rank":23,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/sm/upload/78/y5/zg/ej/oefdD26aey8GPdx7Rm45PNncJdU-0-125-0-187-crop.jpg?v=2d0ce4be25","url":"https://letterboxd.com/film/the-dark-knight/","title":"The Dark Knight (2008)","rank":24,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/2/9/1/1/0/29110-the-human-condition-ii-road-to-eternity-0-125-0-187-crop.jpg?v=cb2d4f21c4","url":"https://letterboxd.com/film/the-human-condition-ii-road-to-eternity/","title":"The Human Condition II: Road to Eternity (1959)","rank":25,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/4/5/5/8/44558-grave-of-the-fireflies-0-125-0-187-crop.jpg?v=0c61fd55f0","url":"https://letterboxd.com/film/grave-of-the-fireflies/","title":"Grave of the Fireflies (1988)","rank":26,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/0/3/1/1/40311-neon-genesis-evangelion-the-end-of-evangelion-0-125-0-187-crop.jpg?v=3f8b0ad85b","url":"https://letterboxd.com/film/neon-genesis-evangelion-the-end-of-evangelion/","title":"Neon Genesis Evangelion: The End of Evangelion (1997)","rank":27,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/1/4/4/0/41440-woman-in-the-dunes-0-125-0-187-crop.jpg?v=e4bc8bd787","url":"https://letterboxd.com/film/woman-in-the-dunes/","title":"Woman in the Dunes (1964)","rank":28,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/sm/upload/jg/cd/7y/f5/there%20will%20be%20blood-0-125-0-187-crop.jpg?v=8a533d5350","url":"https://letterboxd.com/film/there-will-be-blood/","title":"There Will Be Blood (2007)","rank":29,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/8/3/51383-goodfellas-0-125-0-187-crop.jpg?v=c6c265f228","url":"https://letterboxd.com/film/goodfellas/","title":"GoodFellas (1990)","rank":30,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/4/1/0/8/1/41081-the-battle-of-algiers-0-125-0-187-crop.jpg?v=69c38fa93c","url":"https://letterboxd.com/film/the-battle-of-algiers/","title":"The Battle of Algiers (1966)","rank":31,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/2/6/2/0/1/26201-the-cranes-are-flying-0-125-0-187-crop.jpg?v=336132e69d","url":"https://letterboxd.com/film/the-cranes-are-flying/","title":"The Cranes Are Flying (1957)","rank":32,"rating":4.5},{"img":"https://a.ltrbxd.com/resized/film-poster/3/0/7/2/0/30720-i-am-cuba-0-125-0-187-crop.jpg?v=6361cea4d6","url":"https://letterboxd.com/film/i-am-cuba/","title":"I Am Cuba (1964)","rank":33,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/9/4/51194-paths-of-glory-0-125-0-187-crop.jpg?v=fc010f50d8","url":"https://letterboxd.com/film/paths-of-glory/","title":"Paths of Glory (1957)","rank":34,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/2/1/51921-spirited-away-0-125-0-187-crop.jpg?v=a3ad463c55","url":"https://letterboxd.com/film/spirited-away/","title":"Spirited Away (2001)","rank":35,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/7/6/2/1/117621-interstellar-0-125-0-187-crop.jpg?v=7ad89e6666","url":"https://letterboxd.com/film/interstellar/","title":"Interstellar (2014)","rank":36,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/ta/n3/34/bp/andrey-rublyov-0-125-0-187-crop.jpg?v=d30a8bb2cb","url":"https://letterboxd.com/film/andrei-rublev/","title":"Andrei Rublev (1966)","rank":37,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/8/6/2/7/18627-incendies-0-125-0-187-crop.jpg?v=428c0056f4","url":"https://letterboxd.com/film/incendies/","title":"Incendies (2010)","rank":38,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/9/4/9/50949-it-s-a-wonderful-life-0-125-0-187-crop.jpg?v=64b72dd083","url":"https://letterboxd.com/film/its-a-wonderful-life/","title":"It's a Wonderful Life (1946)","rank":39,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/2/6/9/0/2690-apocalypse-now-0-125-0-187-crop.jpg?v=d4f99c09a3","url":"https://letterboxd.com/film/apocalypse-now/","title":"Apocalypse Now (1979)","rank":40,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/7/4/51774-the-apartment-0-125-0-187-crop.jpg?v=7df6fac704","url":"https://letterboxd.com/film/the-apartment/","title":"The Apartment (1960)","rank":41,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/5/4/6/6/15466-the-ascent-0-125-0-187-crop.jpg?v=23f005183e","url":"https://letterboxd.com/film/the-ascent/","title":"The Ascent (1977)","rank":42,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/jm/ov/7q/pp/pmb1KAw83l0N5m2sJhdKpgCL6wA-0-125-0-187-crop.jpg?v=ef7ec8c445","url":"https://letterboxd.com/film/tokyo-story/","title":"Tokyo Story (1953)","rank":43,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/2/2/51522-sunset-boulevard-0-125-0-187-crop.jpg?v=75e49b76e3","url":"https://letterboxd.com/film/sunset-boulevard/","title":"Sunset Boulevard (1950)","rank":44,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/2/9/51929-the-lord-of-the-rings-the-two-towers-0-125-0-187-crop.jpg?v=9ef6c09783","url":"https://letterboxd.com/film/the-lord-of-the-rings-the-two-towers/","title":"The Lord of the Rings: The Two Towers (2002)","rank":45,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/7/2/51372-the-passion-of-joan-of-arc-0-125-0-187-crop.jpg?v=6c0e1e9561","url":"https://letterboxd.com/film/the-passion-of-joan-of-arc/","title":"The Passion of Joan of Arc (1928)","rank":46,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/h6/kr/f7/cc/deBjt3LT3UQHRXiNX1fu28lAtK6-0-125-0-187-crop.jpg?v=c63170bd46","url":"https://letterboxd.com/film/sansho-the-bailiff/","title":"Sansho the Bailiff (1954)","rank":47,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/cl/dn/kr/f1/4C9LHDxMsoYI0S3iMPZdm3Oevwo-0-125-0-187-crop.jpg?v=d13ea36528","url":"https://letterboxd.com/film/whiplash-2014/","title":"Whiplash (2014)","rank":48,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/8/5/3/6/48536-fanny-alexander-0-125-0-187-crop.jpg?v=7a54d11e04","url":"https://letterboxd.com/film/fanny-and-alexander/","title":"Fanny and Alexander (1982)","rank":49,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/0/8/3/0/460830-portrait-of-a-lady-on-fire-0-125-0-187-crop.jpg?v=79b0f67aa9","url":"https://letterboxd.com/film/portrait-of-a-lady-on-fire/","title":"Portrait of a Lady on Fire (2019)","rank":50,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/3/4/8/2/9/34829-mishima-a-life-in-four-chapters-0-125-0-187-crop.jpg?v=1bed76a9ae","url":"https://letterboxd.com/film/mishima-a-life-in-four-chapters/","title":"Mishima: A Life in Four Chapters (1985)","rank":51,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/84/xt/e8/mw/gawnVe9cFowdoDLo9Pok12NTw39-0-125-0-187-crop.jpg?v=7cad204593","url":"https://letterboxd.com/film/memories-of-murder/","title":"Memories of Murder (2003)","rank":52,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/t8/k4/3s/ts/xrgd24H2WnZVeiWDnnJxHkC7UVY-0-125-0-187-crop.jpg?v=8ef4459add","url":"https://letterboxd.com/film/close-up/","title":"Close-Up (1990)","rank":53,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/rh/3s/bc/rr/oyOtIdNJJO8zVwPyCtxVRxPLuHO-0-125-0-187-crop.jpg?v=e083c8c594","url":"https://letterboxd.com/film/the-red-shoes/","title":"The Red Shoes (1948)","rank":54,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/5/9/6/49596-red-beard-0-125-0-187-crop.jpg?v=7af28735a1","url":"https://letterboxd.com/film/red-beard/","title":"Red Beard (1965)","rank":55,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/jt/54/57/04/kDQSwhkiHttHt0OlPNdmnrBsTki-0-125-0-187-crop.jpg?v=341e3ffb34","url":"https://letterboxd.com/film/nobody-knows/","title":"Nobody Knows (2004)","rank":56,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/8/7/51487-life-is-beautiful-0-125-0-187-crop.jpg?v=90ed0e667e","url":"https://letterboxd.com/film/life-is-beautiful/","title":"Life Is Beautiful (1997)","rank":57,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/7/2/51672-the-pianist-0-125-0-187-crop.jpg?v=3eee5ac018","url":"https://letterboxd.com/film/the-pianist/","title":"The Pianist (2002)","rank":58,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/0f/r6/bn/w7/x2JQCgLjieWOwvImeGtLmuNgsrq-0-125-0-187-crop.jpg?v=9c250ee969","url":"https://letterboxd.com/film/barry-lyndon/","title":"Barry Lyndon (1975)","rank":59,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/3/9/6/3/8/39638-nights-of-cabiria-0-125-0-187-crop.jpg?v=e4cbc9fcb0","url":"https://letterboxd.com/film/nights-of-cabiria/","title":"Nights of Cabiria (1957)","rank":60,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/2/7/1/7/5/27175-witness-for-the-prosecution-0-125-0-187-crop.jpg?v=e7538a44b3","url":"https://letterboxd.com/film/witness-for-the-prosecution-1957/","title":"Witness for the Prosecution (1957)","rank":61,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/7/6/3/1/497631-spider-man-across-the-spider-verse-0-125-0-187-crop.jpg?v=f2acbf1b8a","url":"https://letterboxd.com/film/spider-man-across-the-spider-verse/","title":"Spider-Man: Across the Spider-Verse (2023)","rank":62,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/0/6/2/51062-stalker-0-125-0-187-crop.jpg?v=1852068db9","url":"https://letterboxd.com/film/stalker/","title":"Stalker (1979)","rank":63,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/mp/pz/lf/2i/7BuH8itoSrLExs2YZSsM01Qk2no-0-125-0-187-crop.jpg?v=27c6c6fba7","url":"https://letterboxd.com/film/the-empire-strikes-back/","title":"The Empire Strikes Back (1980)","rank":64,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/6/0/2/9/9/60299-lawrence-of-arabia-0-125-0-187-crop.jpg?v=a3c56f9487","url":"https://letterboxd.com/film/lawrence-of-arabia/","title":"Lawrence of Arabia (1962)","rank":65,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/zm/fz/vn/ie/obNQLtdeJy3IiKnExWoWBJH8V67-0-125-0-187-crop.jpg?v=b4926532f8","url":"https://letterboxd.com/film/do-the-right-thing/","title":"Do the Right Thing (1989)","rank":66,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/3/2/5/0/2/32502-a-woman-under-the-influence-0-125-0-187-crop.jpg?v=b86a71d9ea","url":"https://letterboxd.com/film/a-woman-under-the-influence/","title":"A Woman Under the Influence (1974)","rank":67,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/1c/3g/el/vf/7Pa5lWKSi7ILyHl2CwcJinIEkAN-0-125-0-187-crop.jpg?v=b2f8254cac","url":"https://letterboxd.com/film/eternity-and-a-day/","title":"Eternity and a Day (1998)","rank":68,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/2/5/1/9/4/3/251943-spider-man-into-the-spider-verse-0-125-0-187-crop.jpg?v=538fe0ada6","url":"https://letterboxd.com/film/spider-man-into-the-spider-verse/","title":"Spider-Man: Into the Spider-Verse (2018)","rank":69,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/7/0/5/45705-farewell-my-concubine-0-125-0-187-crop.jpg?v=ab33fd0bbd","url":"https://letterboxd.com/film/farewell-my-concubine/","title":"Farewell My Concubine (1993)","rank":70,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/pc/n6/pz/mi/wvzfK5QR6dGLwND8MCzWjsQWG4Q-0-125-0-187-crop.jpg?v=bcfcc8f8f6","url":"https://letterboxd.com/film/the-handmaiden/","title":"The Handmaiden (2016)","rank":71,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/fu/5h/fp/mj/mNqZOtJIQfFQPjo3hmYLIn8Qqhf-0-125-0-187-crop.jpg?v=aae03975f7","url":"https://letterboxd.com/film/princess-mononoke/","title":"Princess Mononoke (1997)","rank":72,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/4/1/0/1/2/1041012-nirvanna-the-band-the-show-the-movie-0-125-0-187-crop.jpg?v=4d80f82f8a","url":"https://letterboxd.com/film/nirvanna-the-band-the-show-the-movie/","title":"Nirvanna the Band the Show the Movie (2025)","rank":73,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/3/5/7/4/0/2/1357402-the-voice-of-hind-rajab-0-125-0-187-crop.jpg?v=c5d8abe27e","url":"https://letterboxd.com/film/the-voice-of-hind-rajab/","title":"The Voice of Hind Rajab (2025)","rank":74,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/vz/7i/ka/ys/6ED4Wr2vgOc7yPiXIqovwLiQfCl-0-125-0-187-crop.jpg?v=3da900f744","url":"https://letterboxd.com/film/once-upon-a-time-in-the-west/","title":"Once Upon a Time in the West (1968)","rank":75,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/6/8/6/33686-love-exposure-0-125-0-187-crop.jpg?v=c3299bb506","url":"https://letterboxd.com/film/love-exposure/","title":"Love Exposure (2008)","rank":76,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/3t/vq/0u/m6/1tX9ZlgVvWjAQhMs1vAfsYpi7VK-0-125-0-187-crop.jpg?v=30bbb824e1","url":"https://letterboxd.com/film/the-lord-of-the-rings-the-fellowship-of-the-ring/","title":"The Lord of the Rings: The Fellowship of the Ring (2001)","rank":77,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/5/5/51355-persona-0-125-0-187-crop.jpg?v=aca1e0fd3d","url":"https://letterboxd.com/film/persona/","title":"Persona (1966)","rank":78,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/oc/n6/z2/qz/8y1sxjPRHR5sTxBa3oa9eUXzmd7-0-125-0-187-crop.jpg?v=b56c52fdbb","url":"https://letterboxd.com/film/satantango/","title":"Satantango (1994)","rank":79,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/4/4/0/45440-paper-moon-0-125-0-187-crop.jpg?v=316658d694","url":"https://letterboxd.com/film/paper-moon/","title":"Paper Moon (1973)","rank":80,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/1/7/5/46175-perfect-blue-0-125-0-187-crop.jpg?v=1ed5878cce","url":"https://letterboxd.com/film/perfect-blue/","title":"Perfect Blue (1997)","rank":81,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/3/3/0/2/103302-scenes-from-a-marriage-0-125-0-187-crop.jpg?v=896f33ee8b","url":"https://letterboxd.com/film/scenes-from-a-marriage/","title":"Scenes from a Marriage (1974)","rank":82,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/9/6/2/8/429628-an-elephant-sitting-still-0-125-0-187-crop.jpg?v=13022bb349","url":"https://letterboxd.com/film/an-elephant-sitting-still/","title":"An Elephant Sitting Still (2018)","rank":83,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/g1/7l/2j/qk/tSRdvZY1waXrTeMqeLBmq9IRs08-0-125-0-187-crop.jpg?v=938633fc19","url":"https://letterboxd.com/film/in-the-mood-for-love/","title":"In the Mood for Love (2000)","rank":84,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/6/1/7/4/4/3/617443-dune-part-two-0-125-0-187-crop.jpg?v=cc533700f8","url":"https://letterboxd.com/film/dune-part-two/","title":"Dune: Part Two (2024)","rank":85,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/2/7/7/7/6/27776-swing-girls-0-125-0-187-crop.jpg?v=550ff7b893","url":"https://letterboxd.com/film/swing-girls/","title":"Swing Girls (2004)","rank":86,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/5/6/6/9/15669-where-is-the-friend-s-house--0-125-0-187-crop.jpg?v=fa9af1e128","url":"https://letterboxd.com/film/where-is-the-friends-house/","title":"Where Is the Friend's House? (1987)","rank":87,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/2/1/51621-good-will-hunting-0-125-0-187-crop.jpg?v=acb4766abd","url":"https://letterboxd.com/film/good-will-hunting/","title":"Good Will Hunting (1997)","rank":88,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/7/7/51177-sherlock-jr--0-125-0-187-crop.jpg?v=740a4fd1f3","url":"https://letterboxd.com/film/sherlock-jr/","title":"Sherlock Jr. (1924)","rank":89,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/6/3/4/5/6345-a-separation-0-125-0-187-crop.jpg?v=dca05d4c0a","url":"https://letterboxd.com/film/a-separation/","title":"A Separation (2011)","rank":90,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/6/9/51469-paris-texas-0-125-0-187-crop.jpg?v=c8f2743612","url":"https://letterboxd.com/film/paris-texas/","title":"Paris, Texas (1984)","rank":91,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/5/6/51256-apur-sansar-0-125-0-187-crop.jpg?v=75e0a65c58","url":"https://letterboxd.com/film/apur-sansar/","title":"Apur Sansar (1959)","rank":92,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/4/5/51345-se7en-0-125-0-187-crop.jpg?v=76a14ef6b4","url":"https://letterboxd.com/film/se7en/","title":"Se7en (1995)","rank":93,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/lf/ry/hy/2e/RHteRHXqym9f0gI4cmChbFOxD-0-125-0-187-crop.jpg?v=1e6a37509a","url":"https://letterboxd.com/film/one-flew-over-the-cuckoos-nest/","title":"One Flew Over the Cuckoo's Nest (1975)","rank":94,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/5/4/51454-oldboy-0-125-0-187-crop.jpg?v=294dbcadef","url":"https://letterboxd.com/film/oldboy/","title":"Oldboy (2003)","rank":95,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/5/2/51552-rear-window-0-125-0-187-crop.jpg?v=855a2e3070","url":"https://letterboxd.com/film/rear-window/","title":"Rear Window (1954)","rank":96,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/7/6/3/0/17630-landscape-in-the-mist-0-125-0-187-crop.jpg?v=ab34a90306","url":"https://letterboxd.com/film/landscape-in-the-mist/","title":"Landscape in the Mist (1988)","rank":97,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/on/mj/ou/k4/such%20a%20beautiful-0-125-0-187-crop.jpg?v=70d7c20455","url":"https://letterboxd.com/film/its-such-a-beautiful-day/","title":"It's Such a Beautiful Day (2012)","rank":98,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/1/3/5/2/41352-inglourious-basterds-0-125-0-187-crop.jpg?v=0c74c673e0","url":"https://letterboxd.com/film/inglourious-basterds/","title":"Inglourious Basterds (2009)","rank":99,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/ut/mc/rg/wz/all-about-eve-0-125-0-187-crop.jpg?v=34c6aadc2e","url":"https://letterboxd.com/film/all-about-eve/","title":"All About Eve (1950)","rank":100,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/4/1/6/42416-army-of-shadows-0-125-0-187-crop.jpg?v=2eee689db8","url":"https://letterboxd.com/film/army-of-shadows/","title":"Army of Shadows (1969)","rank":101,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/1/3/3/50133-z-0-125-0-187-crop.jpg?v=a8ce74ae82","url":"https://letterboxd.com/film/z/","title":"Z (1969)","rank":102,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/4/9/51849-the-wages-of-fear-0-125-0-187-crop.jpg?v=d6918aa1f4","url":"https://letterboxd.com/film/the-wages-of-fear/","title":"The Wages of Fear (1953)","rank":103,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/0/6/2/49062-howl-s-moving-castle-0-125-0-187-crop.jpg?v=fde81bda52","url":"https://letterboxd.com/film/howls-moving-castle/","title":"Howl's Moving Castle (2004)","rank":104,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/5/8/51458-central-station-0-125-0-187-crop.jpg?v=953014999a","url":"https://letterboxd.com/film/central-station/","title":"Central Station (1998)","rank":105,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/0/2/6/7/3/1102673-chainsaw-man-the-movie-reze-arc-0-125-0-187-crop.jpg?v=d9227a11bd","url":"https://letterboxd.com/film/chainsaw-man-the-movie-reze-arc/","title":"Chainsaw Man – The Movie: Reze Arc (2025)","rank":106,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/bn/hr/ki/ay/eP2pJudgGzUlo2kZuh0tF1MInsb-0-125-0-187-crop.jpg?v=907dc282ae","url":"https://letterboxd.com/film/amadeus/","title":"Amadeus (1984)","rank":107,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/3/1/51331-judgment-at-nuremberg-0-125-0-187-crop.jpg?v=ee53b70d2a","url":"https://letterboxd.com/film/judgment-at-nuremberg/","title":"Judgment at Nuremberg (1961)","rank":108,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/xu/0o/wv/m6/e3oh96Zrqdaku8DoD10pXZHLZoU-0-125-0-187-crop.jpg?v=c412b52883","url":"https://letterboxd.com/film/ordet/","title":"Ordet (1955)","rank":109,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/sm/upload/t3/qn/vs/p5/s5fH3GqFcHbi2F0NSBSh4KRNTc0-0-125-0-187-crop.jpg?v=01880125bb","url":"https://letterboxd.com/film/the-thing/","title":"The Thing (1982)","rank":110,"rating":4.4},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/5/0/7/42507-a-man-escaped-0-125-0-187-crop.jpg?v=b622f0aca8","url":"https://letterboxd.com/film/a-man-escaped/","title":"A Man Escaped (1956)","rank":111,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/9/9/5/2/7/4/995274-how-to-make-millions-before-grandma-dies-0-125-0-187-crop.jpg?v=29304d20aa","url":"https://letterboxd.com/film/how-to-make-millions-before-grandma-dies/","title":"How to Make Millions Before Grandma Dies (2024)","rank":112,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/xc/8e/3x/nt/nUP6Kna8oiUl2VNbEQ4BJhTcpO8-0-125-0-187-crop.jpg?v=2c7de99ac3","url":"https://letterboxd.com/film/singin-in-the-rain/","title":"Singin' in the Rain (1952)","rank":113,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/9f/9p/hc/bc/vKxKRsJkBScf2OBHnuVCed3IJAC-0-125-0-187-crop.jpg?v=6e407cfb74","url":"https://letterboxd.com/film/raise-the-red-lantern/","title":"Raise the Red Lantern (1991)","rank":114,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/4/6/51846-dead-poets-society-0-125-0-187-crop.jpg?v=9273e8acf7","url":"https://letterboxd.com/film/dead-poets-society/","title":"Dead Poets Society (1989)","rank":115,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/r8/jc/ev/99/pqkYD8nqaW1DYMPokR90NeBXiB9-0-125-0-187-crop.jpg?v=c858f7c787","url":"https://letterboxd.com/film/all-that-jazz/","title":"All That Jazz (1979)","rank":116,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/9n/4k/7a/cy/yRCXzT7N02a1UdAybfom6omWlTH-0-125-0-187-crop.jpg?v=dae0940aaf","url":"https://letterboxd.com/film/still-walking/","title":"Still Walking (2008)","rank":117,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/2/8/4/2/22842-a-special-day-0-125-0-187-crop.jpg?v=bef9fcea8c","url":"https://letterboxd.com/film/a-special-day/","title":"A Special Day (1977)","rank":118,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/9/0/1/6/7/1/901671-im-still-here-2024-0-125-0-187-crop.jpg?v=62be7ea503","url":"https://letterboxd.com/film/im-still-here-2024/","title":"I'm Still Here (2024)","rank":119,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/jr/th/pu/pb/laefkgrfa3oKwvBtWTBtf2suiI4-0-125-0-187-crop.jpg?v=f5d8231026","url":"https://letterboxd.com/film/the-departed/","title":"The Departed (2006)","rank":120,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/4/0/51940-three-colors-red-0-125-0-187-crop.jpg?v=6347a21b2c","url":"https://letterboxd.com/film/three-colours-red/","title":"Three Colours: Red (1994)","rank":121,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/8/2/51782-the-silence-of-the-lambs-0-125-0-187-crop.jpg?v=18d88bdff4","url":"https://letterboxd.com/film/the-silence-of-the-lambs/","title":"The Silence of the Lambs (1991)","rank":122,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/8/9/5/3/38953-late-spring-0-125-0-187-crop.jpg?v=fa023efefc","url":"https://letterboxd.com/film/late-spring/","title":"Late Spring (1949)","rank":123,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/9/4/7/0/3/0/947030-monster-0-125-0-187-crop.jpg?v=9787f75532","url":"https://letterboxd.com/film/monster-2023/","title":"Monster (2023)","rank":124,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/5/4/51854-to-be-or-not-to-be-0-125-0-187-crop.jpg?v=7a2855eacc","url":"https://letterboxd.com/film/to-be-or-not-to-be/","title":"To Be or Not to Be (1942)","rank":125,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/7y/dg/6m/fs/je9lvVfSihc4L4yMNmw0rg6oks0-0-125-0-187-crop.jpg?v=670240b18f","url":"https://letterboxd.com/film/wild-strawberries/","title":"Wild Strawberries (1957)","rank":126,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/5/1/51251-city-lights-0-125-0-187-crop.jpg?v=942b2629ea","url":"https://letterboxd.com/film/city-lights/","title":"City Lights (1931)","rank":127,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/2/0/51620-the-seventh-seal-0-125-0-187-crop.jpg?v=fa1963f0b2","url":"https://letterboxd.com/film/the-seventh-seal/","title":"The Seventh Seal (1957)","rank":128,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/2/5/1/6/52516-django-unchained-0-125-0-187-crop.jpg?v=f02aed63a3","url":"https://letterboxd.com/film/django-unchained/","title":"Django Unchained (2012)","rank":129,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/3/8/51238-the-great-dictator-0-125-0-187-crop.jpg?v=77c9151f10","url":"https://letterboxd.com/film/the-great-dictator/","title":"The Great Dictator (1940)","rank":130,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/9/7/8/50978-funeral-parade-of-roses-0-125-0-187-crop.jpg?v=b5baaee99f","url":"https://letterboxd.com/film/funeral-parade-of-roses/","title":"Funeral Parade of Roses (1969)","rank":131,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/iw/eg/4g/nm/3w79tTsv6tmlT8Jww6snyPrgVok-0-125-0-187-crop.jpg?v=778c7ae8b8","url":"https://letterboxd.com/film/prisoners/","title":"Prisoners (2013)","rank":132,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/0/2/51702-das-boot-0-125-0-187-crop.jpg?v=353abf1303","url":"https://letterboxd.com/film/das-boot/","title":"Das Boot (1981)","rank":133,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/xb/qg/78/zd/tOQekTHJmVCgfUYXTb6dLAu6l8W-0-125-0-187-crop.jpg?v=647348df81","url":"https://letterboxd.com/film/twin-peaks-fire-walk-with-me/","title":"Twin Peaks: Fire Walk with Me (1992)","rank":134,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/0/1/51301-brief-encounter-0-125-0-187-crop.jpg?v=dfc2823c13","url":"https://letterboxd.com/film/brief-encounter/","title":"Brief Encounter (1945)","rank":135,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/2/3/4/5/32345-taste-of-cherry-0-125-0-187-crop.jpg?v=64fada0a9a","url":"https://letterboxd.com/film/taste-of-cherry/","title":"Taste of Cherry (1997)","rank":136,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/0/6/4/51064-mirror-0-125-0-187-crop.jpg?v=88898b6c6e","url":"https://letterboxd.com/film/mirror/","title":"Mirror (1975)","rank":137,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/7/3/8/47738-rocco-and-his-brothers-0-125-0-187-crop.jpg?v=50b0fb7b37","url":"https://letterboxd.com/film/rocco-and-his-brothers/","title":"Rocco and His Brothers (1960)","rank":138,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/8/6/4/9/48649-pather-panchali-0-125-0-187-crop.jpg?v=55ae5de64b","url":"https://letterboxd.com/film/pather-panchali/","title":"Pather Panchali (1955)","rank":139,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/2/5/8/50258-the-young-girls-of-rochefort-0-125-0-187-crop.jpg?v=9e2c7a35d1","url":"https://letterboxd.com/film/the-young-girls-of-rochefort/","title":"The Young Girls of Rochefort (1967)","rank":140,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/5/0/51750-the-celebration-0-125-0-187-crop.jpg?v=7eefb2e0b7","url":"https://letterboxd.com/film/the-celebration/","title":"The Celebration (1998)","rank":141,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/4/9/0/4/44904-underground-0-125-0-187-crop.jpg?v=5968f90a81","url":"https://letterboxd.com/film/underground-1995/","title":"Underground (1995)","rank":142,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/7/0/51970-before-sunset-0-125-0-187-crop.jpg?v=718e2923ff","url":"https://letterboxd.com/film/before-sunset/","title":"Before Sunset (2004)","rank":143,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/1/8/8/4/2/1/188421-mommy-0-125-0-187-crop.jpg?v=716f2957f8","url":"https://letterboxd.com/film/mommy-2014/","title":"Mommy (2014)","rank":144,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/k3/go/u7/hd/faozWWMAM4aK0C4uRUAR1jzkJio-0-125-0-187-crop.jpg?v=f6c50539a6","url":"https://letterboxd.com/film/tampopo/","title":"Tampopo (1985)","rank":145,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/dr/hr/pz/ez/ehLb2SQ3djlA1FrQKbP2WO3VH09-0-125-0-187-crop.jpg?v=6489920a92","url":"https://letterboxd.com/film/no-country-for-old-men/","title":"No Country for Old Men (2007)","rank":146,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/8/7/9/2/2/9/879229-perfect-days-0-125-0-187-crop.jpg?v=4ea80661fd","url":"https://letterboxd.com/film/perfect-days-2023/","title":"Perfect Days (2023)","rank":147,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/7/8/51578-psycho-0-125-0-187-crop.jpg?v=7250c49dcd","url":"https://letterboxd.com/film/psycho/","title":"Psycho (1960)","rank":148,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/7/5/0/7/37507-werckmeister-harmonies-0-125-0-187-crop.jpg?v=a3115c9fcb","url":"https://letterboxd.com/film/werckmeister-harmonies/","title":"Werckmeister Harmonies (2000)","rank":149,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/0/7/51907-wings-of-desire-0-125-0-187-crop.jpg?v=9b4044c82d","url":"https://letterboxd.com/film/wings-of-desire/","title":"Wings of Desire (1987)","rank":150,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/9/5/51195-dog-day-afternoon-0-125-0-187-crop.jpg?v=dcce1e7cbb","url":"https://letterboxd.com/film/dog-day-afternoon/","title":"Dog Day Afternoon (1975)","rank":151,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/4/1/9/5/7/1041957-sing-sing-2023-0-125-0-187-crop.jpg?v=f893b22924","url":"https://letterboxd.com/film/sing-sing-2023/","title":"Sing Sing (2023)","rank":152,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/3/5/1/2/9/435129-shoplifters-0-125-0-187-crop.jpg?v=f4c3e34d37","url":"https://letterboxd.com/film/shoplifters/","title":"Shoplifters (2018)","rank":153,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/0/4/51904-the-400-blows-0-125-0-187-crop.jpg?v=25ae7ceb86","url":"https://letterboxd.com/film/the-400-blows/","title":"The 400 Blows (1959)","rank":154,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/9/4/51994-heat-0-125-0-187-crop.jpg?v=54dce97dc6","url":"https://letterboxd.com/film/heat-1995/","title":"Heat (1995)","rank":155,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/1/8/51218-dr-strangelove-or-how-i-learned-to-stop-worrying-and-love--0-125-0-187-crop.jpg?v=c814dfbae0","url":"https://letterboxd.com/film/dr-strangelove-or-how-i-learned-to-stop-worrying-and-love-the-bomb/","title":"Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb (1964)","rank":156,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/7/4/51974-before-sunrise-0-125-0-187-crop.jpg?v=006e8fedea","url":"https://letterboxd.com/film/before-sunrise/","title":"Before Sunrise (1995)","rank":157,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/ju/ac/6a/yi/lg7s7U1FQtB4VbLzvFUSgDX0frZ-0-125-0-187-crop.jpg?v=e4053ab6bf","url":"https://letterboxd.com/film/children-of-men/","title":"Children of Men (2006)","rank":158,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/nw/l2/zw/wy/tN7kYPjRhDolpui9sc9Eq9n5b2O-0-125-0-187-crop.jpg?v=5cea1d49c1","url":"https://letterboxd.com/film/yojimbo/","title":"Yojimbo (1961)","rank":159,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/2/3/51323-chinatown-0-125-0-187-crop.jpg?v=b8e65cb89f","url":"https://letterboxd.com/film/chinatown/","title":"Chinatown (1974)","rank":160,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/3/4/4/46344-fantastic-mr-fox-0-125-0-187-crop.jpg?v=3a2a858065","url":"https://letterboxd.com/film/fantastic-mr-fox/","title":"Fantastic Mr. Fox (2009)","rank":161,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/0/4/1/5/40415-the-cremator-0-125-0-187-crop.jpg?v=a7019ceedb","url":"https://letterboxd.com/film/the-cremator/","title":"The Cremator (1969)","rank":162,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/6/5/3/50653-the-elephant-man-0-125-0-187-crop.jpg?v=18fe6f5ee5","url":"https://letterboxd.com/film/the-elephant-man/","title":"The Elephant Man (1980)","rank":163,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/9/6/2/5/29625-opening-night-0-125-0-187-crop.jpg?v=0974a2ca5c","url":"https://letterboxd.com/film/opening-night/","title":"Opening Night (1977)","rank":164,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/8/4/6/46846-dersu-uzala-0-125-0-187-crop.jpg?v=d07b5ba998","url":"https://letterboxd.com/film/dersu-uzala/","title":"Dersu Uzala (1975)","rank":165,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/8/8/1/49881-the-treasure-of-the-sierra-madre-0-125-0-187-crop.jpg?v=1f86ef93a1","url":"https://letterboxd.com/film/the-treasure-of-the-sierra-madre/","title":"The Treasure of the Sierra Madre (1948)","rank":166,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/1/5/0/8/9/0/150890-puella-magi-madoka-magica-the-movie-part-iii-rebellion-0-125-0-187-crop.jpg?v=9c853905c3","url":"https://letterboxd.com/film/puella-magi-madoka-magica-the-movie-part-iii-rebellion/","title":"Puella Magi Madoka Magica the Movie Part III: Rebellion (2013)","rank":167,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/2/0/51320-m-0-125-0-187-crop.jpg?v=8c52412b7a","url":"https://letterboxd.com/film/m/","title":"M (1931)","rank":168,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/2/3/9/50239-children-of-paradise-0-125-0-187-crop.jpg?v=b1134c741f","url":"https://letterboxd.com/film/children-of-paradise/","title":"Children of Paradise (1945)","rank":169,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/8b/y5/ap/l6/bzzDAg3fkztvfQB08VBprhs9tVE-0-125-0-187-crop.jpg?v=803117c2ab","url":"https://letterboxd.com/film/the-lives-of-others/","title":"The Lives of Others (2006)","rank":170,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/6/1/8/36618-the-sacrifice-0-125-0-187-crop.jpg?v=abe0768e2a","url":"https://letterboxd.com/film/the-sacrifice/","title":"The Sacrifice (1986)","rank":171,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/2/7/6/7/1/527671-the-father-0-125-0-187-crop.jpg?v=f343edeeb2","url":"https://letterboxd.com/film/the-father-2020/","title":"The Father (2020)","rank":172,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/7/6/51776-terminator-2-judgment-day-0-125-0-187-crop.jpg?v=64f1721e62","url":"https://letterboxd.com/film/terminator-2-judgment-day/","title":"Terminator 2: Judgment Day (1991)","rank":173,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/8/9/3/0/48930-bicycle-thieves-0-125-0-187-crop.jpg?v=274fd27e34","url":"https://letterboxd.com/film/bicycle-thieves/","title":"Bicycle Thieves (1948)","rank":174,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/3/9/5/0/23950-la-notte-0-125-0-187-crop.jpg?v=1dd63d91f1","url":"https://letterboxd.com/film/la-notte/","title":"La Notte (1961)","rank":175,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/9/9/1/9/39919-azur-asmar-the-princes-quest-0-125-0-187-crop.jpg?v=96d643631a","url":"https://letterboxd.com/film/azur-asmar-the-princes-quest/","title":"Azur & Asmar: The Princes' Quest (2006)","rank":176,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/3l/b3/f1/ix/8yRTeiJX4ckalsXO8DrTGSKoZym-0-125-0-187-crop.jpg?v=a73a93cd5d","url":"https://letterboxd.com/film/secrets-lies/","title":"Secrets & Lies (1996)","rank":177,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/0/8/8/7/7/208877-evangelion-3-0-1-0-thrice-upon-a-time-0-125-0-187-crop.jpg?v=1c02950f64","url":"https://letterboxd.com/film/evangelion-3010-thrice-upon-a-time/","title":"Evangelion: 3.0+1.0 Thrice Upon a Time (2021)","rank":178,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/0/5/7/45057-the-man-who-shot-liberty-valance-0-125-0-187-crop.jpg?v=23b5d611bf","url":"https://letterboxd.com/film/the-man-who-shot-liberty-valance/","title":"The Man Who Shot Liberty Valance (1962)","rank":179,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/8/4/0/5/1/84051-the-hunt-0-125-0-187-crop.jpg?v=f1c08cc1a2","url":"https://letterboxd.com/film/the-hunt-2012/","title":"The Hunt (2012)","rank":180,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/7/2/0/50720-malcolm-x-0-125-0-187-crop.jpg?v=b52be1c88a","url":"https://letterboxd.com/film/malcolm-x-1992/","title":"Malcolm X (1992)","rank":181,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/sh/zk/fh/9l/9LmJxdap9iaeQe6AAA9FzZytq79-0-125-0-187-crop.jpg?v=fc5f972431","url":"https://letterboxd.com/film/nostalgia-1983/","title":"Nostalgia (1983)","rank":182,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/xk/25/lu/0m/mi2Axov7Hy20wieoGfrbqDWLjSr-0-125-0-187-crop.jpg?v=dd1e90619a","url":"https://letterboxd.com/film/akira/","title":"Akira (1988)","rank":183,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/kz/vl/29/8o/we%20all%20loved-0-125-0-187-crop.jpg?v=0a2bc038be","url":"https://letterboxd.com/film/we-all-loved-each-other-so-much/","title":"We All Loved Each Other So Much (1974)","rank":184,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/1/3/51613-the-green-mile-0-125-0-187-crop.jpg?v=fff3d0bd1f","url":"https://letterboxd.com/film/the-green-mile/","title":"The Green Mile (1999)","rank":185,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/7/0/2/1/0/70210-life-and-nothing-more--0-125-0-187-crop.jpg?v=f777cf4095","url":"https://letterboxd.com/film/life-and-nothing-more/","title":"Life, and Nothing More… (1992)","rank":186,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/6/0/2/45602-chungking-express-0-125-0-187-crop.jpg?v=9475abb05b","url":"https://letterboxd.com/film/chungking-express/","title":"Chungking Express (1994)","rank":187,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/4/7/51147-the-prestige-0-125-0-187-crop.jpg?v=ad7e891177","url":"https://letterboxd.com/film/the-prestige/","title":"The Prestige (2006)","rank":188,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/2/8/0/46280-the-iron-giant-0-125-0-187-crop.jpg?v=4684e40750","url":"https://letterboxd.com/film/the-iron-giant/","title":"The Iron Giant (1999)","rank":189,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/0/8/51608-fail-safe-0-125-0-187-crop.jpg?v=2eabe8a26d","url":"https://letterboxd.com/film/fail-safe/","title":"Fail Safe (1964)","rank":190,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/kq/vf/8s/1p/wOBKAoUJZb5qTsWv5XXvVV2vUzz-0-125-0-187-crop.jpg?v=cdb9b25970","url":"https://letterboxd.com/film/casablanca/","title":"Casablanca (1942)","rank":191,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/1/1/7/36117-ace-in-the-hole-0-125-0-187-crop.jpg?v=130de11794","url":"https://letterboxd.com/film/ace-in-the-hole/","title":"Ace in the Hole (1951)","rank":192,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/qt/2y/ms/4w/5pQlc8dp5dXzWg1yM70DZrsDpOl-0-125-0-187-crop.jpg?v=17965d9ac6","url":"https://letterboxd.com/film/8-half/","title":"8½ (1963)","rank":193,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/8/1/9/5/28195-cure-0-125-0-187-crop.jpg?v=74a48c4849","url":"https://letterboxd.com/film/cure/","title":"Cure (1997)","rank":194,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/1/7/51817-some-like-it-hot-0-125-0-187-crop.jpg?v=fc0b1b87eb","url":"https://letterboxd.com/film/some-like-it-hot/","title":"Some Like It Hot (1959)","rank":195,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/9z/yq/4e/n4/g6y36s0ZFFjnpEtLG9yHAHBhEbW-0-125-0-187-crop.jpg?v=4fb0cdc4cb","url":"https://letterboxd.com/film/throne-of-blood/","title":"Throne of Blood (1957)","rank":196,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/6/8/51568-fight-club-0-125-0-187-crop.jpg?v=768b32dfa4","url":"https://letterboxd.com/film/fight-club/","title":"Fight Club (1999)","rank":197,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/2/7/6/6/9/1127669-look-back-0-125-0-187-crop.jpg?v=6a67407577","url":"https://letterboxd.com/film/look-back-2024/","title":"Look Back (2024)","rank":198,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/5/5/8/8/25588-ritual-0-125-0-187-crop.jpg?v=b1f4c28e2e","url":"https://letterboxd.com/film/ritual-2000/","title":"Ritual (2000)","rank":199,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/8/8/4/8/7/88487-song-of-the-sea-0-125-0-187-crop.jpg?v=8be993ee0b","url":"https://letterboxd.com/film/song-of-the-sea/","title":"Song of the Sea (2014)","rank":200,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/9/4/51694-who-s-afraid-of-virginia-woolf--0-125-0-187-crop.jpg?v=e194eba2b2","url":"https://letterboxd.com/film/whos-afraid-of-virginia-woolf/","title":"Who's Afraid of Virginia Woolf? (1966)","rank":201,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/5/6/51656-la-dolce-vita-0-125-0-187-crop.jpg?v=8fd824d49b","url":"https://letterboxd.com/film/la-dolce-vita/","title":"La Dolce Vita (1960)","rank":202,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/6/5/4/45654-interstella-5555-the-5tory-of-the-5ecret-5tar-5ystem-0-125-0-187-crop.jpg?v=5b837bee6d","url":"https://letterboxd.com/film/interstella-5555-the-5tory-of-the-5ecret-5tar-5ystem/","title":"Interstella 5555: The 5tory of the 5ecret 5tar 5ystem (2003)","rank":203,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/1/9/51219-rififi-0-125-0-187-crop.jpg?v=3f9b48beec","url":"https://letterboxd.com/film/rififi/","title":"Rififi (1955)","rank":204,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/h5/ak/cq/1k/k0lQISUC4NuvKYasJn59JHc2rla-0-125-0-187-crop.jpg?v=c98c9106e5","url":"https://letterboxd.com/film/mary-and-max/","title":"Mary and Max (2009)","rank":205,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/1/1/4/9/21149-jeanne-dielman-23-quai-du-commerce-1080-bruxelles-0-125-0-187-crop.jpg?v=952ed786ed","url":"https://letterboxd.com/film/jeanne-dielman-23-quai-du-commerce-1080-bruxelles/","title":"Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles (1975)","rank":206,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/2/5/6/5/0/25650-sorcerer-0-125-0-187-crop.jpg?v=8dd4d17006","url":"https://letterboxd.com/film/sorcerer/","title":"Sorcerer (1977)","rank":207,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/9/7/8/4/2/1197842-i-swear-0-125-0-187-crop.jpg?v=b8f019138e","url":"https://letterboxd.com/film/i-swear/","title":"I Swear (2025)","rank":208,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/8/6/9/33869-a-matter-of-life-and-death-0-125-0-187-crop.jpg?v=7da2d41a7b","url":"https://letterboxd.com/film/a-matter-of-life-and-death/","title":"A Matter of Life and Death (1946)","rank":209,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/8/8/4/42884-ugetsu-0-125-0-187-crop.jpg?v=f955526e53","url":"https://letterboxd.com/film/ugetsu/","title":"Ugetsu (1953)","rank":210,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/lr/v7/b3/mr/2W1xPQldNjJmFgqLllpUi6XRRCs-0-125-0-187-crop.jpg?v=1aff06d731","url":"https://letterboxd.com/film/network/","title":"Network (1976)","rank":211,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/5/5/51255-aparajito-0-125-0-187-crop.jpg?v=5c43ed9898","url":"https://letterboxd.com/film/aparajito/","title":"Aparajito (1956)","rank":212,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/kv/7n/p8/tv/fMC8JBWx2VjsJ53JopAcFjqmlYv-0-125-0-187-crop.jpg?v=3d69c00608","url":"https://letterboxd.com/film/mulholland-drive/","title":"Mulholland Drive (2001)","rank":213,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/2/9/5/6/112956-the-tale-of-the-princess-kaguya-0-125-0-187-crop.jpg?v=2f4295660e","url":"https://letterboxd.com/film/the-tale-of-the-princess-kaguya/","title":"The Tale of The Princess Kaguya (2013)","rank":214,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/8/8/9/49889-modern-times-0-125-0-187-crop.jpg?v=4f248e6b54","url":"https://letterboxd.com/film/modern-times/","title":"Modern Times (1936)","rank":215,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/8/6/0/49860-the-night-of-the-hunter-0-125-0-187-crop.jpg?v=23fb657323","url":"https://letterboxd.com/film/the-night-of-the-hunter/","title":"The Night of the Hunter (1955)","rank":216,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/1/9/51319-umberto-d--0-125-0-187-crop.jpg?v=1a5ed7cfcc","url":"https://letterboxd.com/film/umberto-d/","title":"Umberto D. (1952)","rank":217,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/7/3/51173-double-indemnity-0-125-0-187-crop.jpg?v=8e753e6645","url":"https://letterboxd.com/film/double-indemnity/","title":"Double Indemnity (1944)","rank":218,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/9/5/1/36951-il-sorpasso-0-125-0-187-crop.jpg?v=39966b3fb4","url":"https://letterboxd.com/film/il-sorpasso/","title":"Il Sorpasso (1962)","rank":219,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/8/7/51987-2001-a-space-odyssey-0-125-0-187-crop.jpg?v=a69c46a272","url":"https://letterboxd.com/film/2001-a-space-odyssey/","title":"2001: A Space Odyssey (1968)","rank":220,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/hz/fu/r7/y7/35CMz4t7PuUiQqt5h4u5nbrXZlF-0-125-0-187-crop.jpg?v=3a667509e0","url":"https://letterboxd.com/film/saving-private-ryan/","title":"Saving Private Ryan (1998)","rank":221,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/fz/b0/yq/rh/h1rbLyfFP9xOXzJt5ODqVfxBWic-0-125-0-187-crop.jpg?v=ba593ea4fd","url":"https://letterboxd.com/film/the-face-of-another/","title":"The Face of Another (1966)","rank":222,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/sm/upload/8v/f1/qw/aa/bg7K6VtUG7Ew70gQj6SSroD5d4R-0-125-0-187-crop.jpg?v=a932f9e98e","url":"https://letterboxd.com/film/alien/","title":"Alien (1979)","rank":223,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/alternative-poster/7/5/5/5/6/4/p/qrvKLJvGZJWkNkIRTyPX5jUkN9E-0-125-0-187-crop.jpg?v=f6ea8247fd","url":"https://letterboxd.com/film/the-holdovers/","title":"The Holdovers (2023)","rank":224,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/3/2/8/4/7/32847-winter-light-0-125-0-187-crop.jpg?v=4acd9ba380","url":"https://letterboxd.com/film/winter-light/","title":"Winter Light (1963)","rank":225,"rating":4.3},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/4/4/7/4/474474-everything-everywhere-all-at-once-0-125-0-187-crop.jpg?v=281f1a041e","url":"https://letterboxd.com/film/everything-everywhere-all-at-once/","title":"Everything Everywhere All at Once (2022)","rank":226,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/7/0/2/3/5/5/702355-the-first-slam-dunk-0-125-0-187-crop.jpg?v=409bb4b9c4","url":"https://letterboxd.com/film/the-first-slam-dunk/","title":"The First Slam Dunk (2022)","rank":227,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/rb/4w/aq/qs/bp17K41ZBTJ28uetfLOGxlMs4p7-0-125-0-187-crop.jpg?v=c5ae04e944","url":"https://letterboxd.com/film/kes/","title":"Kes (1969)","rank":228,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/zl/no/np/nn/aY1q9dTGC8u8TUsAgnpJHsdAdJZ-0-125-0-187-crop.jpg?v=6bf4242f8d","url":"https://letterboxd.com/film/tokyo-godfathers/","title":"Tokyo Godfathers (2003)","rank":229,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/2z/xx/r0/hy/qriaeUUwdmlgethK3aSAx68mG05-0-125-0-187-crop.jpg?v=31b29ec62d","url":"https://letterboxd.com/film/metropolis/","title":"Metropolis (1927)","rank":230,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/6/5/51265-the-best-years-of-our-lives-0-125-0-187-crop.jpg?v=9cb440046e","url":"https://letterboxd.com/film/the-best-years-of-our-lives/","title":"The Best Years of Our Lives (1946)","rank":231,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/2/6/51326-the-bridge-on-the-river-kwai-0-125-0-187-crop.jpg?v=03b905226d","url":"https://letterboxd.com/film/the-bridge-on-the-river-kwai/","title":"The Bridge on the River Kwai (1957)","rank":232,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/v9/63/dv/fd/kDFnM2zlHZirR2ItTo56lyrxuAS-0-125-0-187-crop.jpg?v=42df92615a","url":"https://letterboxd.com/film/anatomy-of-a-murder/","title":"Anatomy of a Murder (1959)","rank":233,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/6/0/4/50604-4-months-3-weeks-and-2-days-0-125-0-187-crop.jpg?v=2a0f21ad1f","url":"https://letterboxd.com/film/4-months-3-weeks-and-2-days/","title":"4 Months, 3 Weeks and 2 Days (2007)","rank":234,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/5/1/1/3/95113-the-grand-budapest-hotel-0-125-0-187-crop.jpg?v=6ac71cf4ba","url":"https://letterboxd.com/film/the-grand-budapest-hotel/","title":"The Grand Budapest Hotel (2014)","rank":235,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/7/8/1/3/2/6/781326-marcel-the-shell-with-shoes-on-0-125-0-187-crop.jpg?v=bc35f07a1c","url":"https://letterboxd.com/film/marcel-the-shell-with-shoes-on-2021/","title":"Marcel the Shell with Shoes On (2021)","rank":236,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/5/0/6/0/6/650606-quo-vadis-aida--0-125-0-187-crop.jpg?v=699dbfabff","url":"https://letterboxd.com/film/quo-vadis-aida/","title":"Quo Vadis, Aida? (2020)","rank":237,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/9/3/51193-sweet-smell-of-success-0-125-0-187-crop.jpg?v=deaf2cf343","url":"https://letterboxd.com/film/sweet-smell-of-success/","title":"Sweet Smell of Success (1957)","rank":238,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/ay/bp/kl/1y/uBfQ7IGpi0jXSP3GPCzp9Pzm10v-0-125-0-187-crop.jpg?v=116621c401","url":"https://letterboxd.com/film/eternal-sunshine-of-the-spotless-mind/","title":"Eternal Sunshine of the Spotless Mind (2004)","rank":239,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/8/2/2/42822-the-fall-0-125-0-187-crop.jpg?v=21978da70d","url":"https://letterboxd.com/film/the-fall/","title":"The Fall (2006)","rank":240,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/6/0/7/0/96070-macario-0-125-0-187-crop.jpg?v=e65cfb5d47","url":"https://letterboxd.com/film/macario/","title":"Macario (1960)","rank":241,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/3/9/2/6/23926-son-of-the-white-mare-0-125-0-187-crop.jpg?v=bcf5ab5bea","url":"https://letterboxd.com/film/son-of-the-white-mare/","title":"Son of the White Mare (1981)","rank":242,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/4/4/51444-pulp-fiction-0-125-0-187-crop.jpg?v=dee19a8077","url":"https://letterboxd.com/film/pulp-fiction/","title":"Pulp Fiction (1994)","rank":243,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/hx/mh/nt/mz/kwaidan-0-125-0-187-crop.jpg?v=02c4c5b569","url":"https://letterboxd.com/film/kwaidan/","title":"Kwaidan (1964)","rank":244,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/5/4/51154-the-third-man-0-125-0-187-crop.jpg?v=877e4f37cf","url":"https://letterboxd.com/film/the-third-man/","title":"The Third Man (1949)","rank":245,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/1/1/2/36112-the-secret-in-their-eyes-0-125-0-187-crop.jpg?v=5277eef58e","url":"https://letterboxd.com/film/the-secret-in-their-eyes/","title":"The Secret in Their Eyes (2009)","rank":246,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/5/8/0/42580-the-sound-of-music-0-125-0-187-crop.jpg?v=743d70b886","url":"https://letterboxd.com/film/the-sound-of-music/","title":"The Sound of Music (1965)","rank":247,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/7/5/2/4/17524-poetry-0-125-0-187-crop.jpg?v=3dcf186b9f","url":"https://letterboxd.com/film/poetry/","title":"Poetry (2010)","rank":248,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/bt/gp/10/ue/for-a-few-dollars-more-0-125-0-187-crop.jpg?v=cf00c77ac6","url":"https://letterboxd.com/film/for-a-few-dollars-more/","title":"For a Few Dollars More (1965)","rank":249,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/4g/y9/qr/q9/pbAqLKoLydP7jl6P0vmYwlDtRPD-0-125-0-187-crop.jpg?v=8eb030b5f7","url":"https://letterboxd.com/film/the-king-of-comedy/","title":"The King of Comedy (1982)","rank":250,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/cg/t1/wu/99/yLTJiofk4x6Q7qpCfEOazdpVglP-0-125-0-187-crop.jpg?v=6fb819a4c4","url":"https://letterboxd.com/film/an-autumn-afternoon/","title":"An Autumn Afternoon (1962)","rank":251,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/9/9/4/45994-walle-0-125-0-187-crop.jpg?v=ad27f0ceac","url":"https://letterboxd.com/film/walle/","title":"WALL·E (2008)","rank":252,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/9/2/2/1/39221-time-of-the-gypsies-0-125-0-187-crop.jpg?v=5e6b0a8add","url":"https://letterboxd.com/film/time-of-the-gypsies/","title":"Time of the Gypsies (1988)","rank":253,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/3/3/4/36334-the-life-and-death-of-colonel-blimp-0-125-0-187-crop.jpg?v=05be0ad391","url":"https://letterboxd.com/film/the-life-and-death-of-colonel-blimp/","title":"The Life and Death of Colonel Blimp (1943)","rank":254,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/1/0/4/50104-the-lovers-on-the-bridge-0-125-0-187-crop.jpg?v=5e8b06ab05","url":"https://letterboxd.com/film/the-lovers-on-the-bridge/","title":"The Lovers on the Bridge (1991)","rank":255,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/4/4/3/35443-kamikaze-girls-0-125-0-187-crop.jpg?v=3f3cc2bbfb","url":"https://letterboxd.com/film/kamikaze-girls/","title":"Kamikaze Girls (2004)","rank":256,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/9/8/8/4/29884-millennium-actress-0-125-0-187-crop.jpg?v=7c3df2e20f","url":"https://letterboxd.com/film/millennium-actress/","title":"Millennium Actress (2001)","rank":257,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/4/5/1/9/44519-dreams-0-125-0-187-crop.jpg?v=a2a17d6966","url":"https://letterboxd.com/film/dreams/","title":"Dreams (1990)","rank":258,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/7/3/3/5/9/73359-amour-0-125-0-187-crop.jpg?v=2a2710b0aa","url":"https://letterboxd.com/film/amour/","title":"Amour (2012)","rank":259,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/7/8/3/0/67830-the-turin-horse-0-125-0-187-crop.jpg?v=443911e477","url":"https://letterboxd.com/film/the-turin-horse/","title":"The Turin Horse (2011)","rank":260,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/n8/rl/pc/se/jEiEU8viSb8CIIHcfprVr2V6XDz-0-125-0-187-crop.jpg?v=25e13045f0","url":"https://letterboxd.com/film/ratatouille/","title":"Ratatouille (2007)","rank":261,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/4/8/5/5/44855-kagemusha-0-125-0-187-crop.jpg?v=b2e8131ad7","url":"https://letterboxd.com/film/kagemusha/","title":"Kagemusha (1980)","rank":262,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/7/3/8/0/8/373808-wolfwalkers-0-125-0-187-crop.jpg?v=bd5ffe55b4","url":"https://letterboxd.com/film/wolfwalkers/","title":"Wolfwalkers (2020)","rank":263,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/sv/95/s9/4j/inception-0-125-0-187-crop.jpg?v=30d7224316","url":"https://letterboxd.com/film/inception/","title":"Inception (2010)","rank":264,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/md/ku/l7/m5/xq1Ugd62d23K2knRUx6xxuALTZB-0-125-0-187-crop.jpg?v=443be7928f","url":"https://letterboxd.com/film/your-name/","title":"Your Name. (2016)","rank":265,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/2/8/51528-solaris-0-125-0-187-crop.jpg?v=18b2bcf9ce","url":"https://letterboxd.com/film/solaris/","title":"Solaris (1972)","rank":266,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/c6/7z/8l/s2/2QZPAzKzQ3T2yWFfmmjSibRSLUu-0-125-0-187-crop.jpg?v=7fa1307f22","url":"https://letterboxd.com/film/embrace-of-the-serpent/","title":"Embrace of the Serpent (2015)","rank":267,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/ik/uw/tb/2q/3u3jsP5yMDJW3SXYteqkQjI6ggq-0-125-0-187-crop.jpg?v=0ab1bbb6bc","url":"https://letterboxd.com/film/the-devils/","title":"The Devils (1971)","rank":268,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/6/7/7/47677-the-lion-king-0-125-0-187-crop.jpg?v=01b591f966","url":"https://letterboxd.com/film/the-lion-king/","title":"The Lion King (1994)","rank":269,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/2/8/51728-magnolia-0-125-0-187-crop.jpg?v=178b5e5c17","url":"https://letterboxd.com/film/magnolia/","title":"Magnolia (1999)","rank":270,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/4/8/51748-once-upon-a-time-in-america-0-125-0-187-crop.jpg?v=803d65b52c","url":"https://letterboxd.com/film/once-upon-a-time-in-america/","title":"Once Upon a Time in America (1984)","rank":271,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/6/6/1/6/26616-the-white-ribbon-0-125-0-187-crop.jpg?v=4f4172dea5","url":"https://letterboxd.com/film/the-white-ribbon/","title":"The White Ribbon (2009)","rank":272,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/9/7/51497-trainspotting-0-125-0-187-crop.jpg?v=c8597f6cb5","url":"https://letterboxd.com/film/trainspotting/","title":"Trainspotting (1996)","rank":273,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/q9/3o/ng/om/obhM86qyv8RsE69XSMTtT9FdE0b-0-125-0-187-crop.jpg?v=1403a5e003","url":"https://letterboxd.com/film/vertigo/","title":"Vertigo (1958)","rank":274,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/7s/m2/bw/d0/caoYMcjUamGoBVy65i1AHJBvdzw-0-125-0-187-crop.jpg?v=88d9d6cce4","url":"https://letterboxd.com/film/the-shining/","title":"The Shining (1980)","rank":275,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/xx/io/jp/45/the-truman-show-0-125-0-187-crop.jpg?v=704ba393f7","url":"https://letterboxd.com/film/the-truman-show/","title":"The Truman Show (1998)","rank":276,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/n0/te/h9/v7/55EBBrHskI3WzmAwGJwGXiSoHBH-0-125-0-187-crop.jpg?v=c32f2fc0dd","url":"https://letterboxd.com/film/fireworks-1997/","title":"Fireworks (1997)","rank":277,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/8/8/1/7/48817-le-samourai-0-125-0-187-crop.jpg?v=11267d74cc","url":"https://letterboxd.com/film/le-samourai/","title":"Le Samouraï (1967)","rank":278,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/8/4/3/8/6/84386-the-man-who-sleeps-0-125-0-187-crop.jpg?v=4ba91ef93d","url":"https://letterboxd.com/film/the-man-who-sleeps/","title":"The Man Who Sleeps (1974)","rank":279,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/pq/pq/ri/6q/snWzVgZGcau8LjZMqsYWevGgw6c-0-125-0-187-crop.jpg?v=0befd3d267","url":"https://letterboxd.com/film/dancer-in-the-dark/","title":"Dancer in the Dark (2000)","rank":280,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/5/2/51352-los-olvidados-0-125-0-187-crop.jpg?v=0cfdaa522e","url":"https://letterboxd.com/film/the-young-and-the-damned/","title":"The Young and the Damned (1950)","rank":281,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/9/5/6/50956-raging-bull-0-125-0-187-crop.jpg?v=b25f43f7b6","url":"https://letterboxd.com/film/raging-bull/","title":"Raging Bull (1980)","rank":282,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/3/6/1/35361-shame-0-125-0-187-crop.jpg?v=b9973d7648","url":"https://letterboxd.com/film/shame/","title":"Shame (1968)","rank":283,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/4w/sy/nq/o5/qrpUybe97xNRYk63TryiwbItoAV-0-125-0-187-crop.jpg?v=064ed91055","url":"https://letterboxd.com/film/happy-together-1997/","title":"Happy Together (1997)","rank":284,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/sw/w2/ep/v4/9O50TVszkz0dcP5g6Ej33UhR7vw-0-125-0-187-crop.jpg?v=5a65f5202f","url":"https://letterboxd.com/film/kill-bill-vol-1/","title":"Kill Bill: Vol. 1 (2003)","rank":285,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/0/6/8/51068-y-tu-mama-tambien-0-125-0-187-crop.jpg?v=1052852218","url":"https://letterboxd.com/film/y-tu-mama-tambien/","title":"Y Tu Mamá También (2001)","rank":286,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/3/9/9/1/13991-cria--0-125-0-187-crop.jpg?v=e040a4f888","url":"https://letterboxd.com/film/cria/","title":"Cria! (1976)","rank":287,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/4/1/4/46414-cries-and-whispers-0-125-0-187-crop.jpg?v=80b1fa11db","url":"https://letterboxd.com/film/cries-and-whispers/","title":"Cries and Whispers (1972)","rank":288,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/8/6/8/5/5/8/868558-aftersun-0-125-0-187-crop.jpg?v=5ce2118fca","url":"https://letterboxd.com/film/aftersun/","title":"Aftersun (2022)","rank":289,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/uo/r7/1v/1j/wynnf6LT4ueuCuREPRMtHGQIk5T-0-125-0-187-crop.jpg?v=b0c8031954","url":"https://letterboxd.com/film/mysterious-skin/","title":"Mysterious Skin (2004)","rank":290,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/8/8/6/33886-they-shoot-horses-don-t-they--0-125-0-187-crop.jpg?v=ccfc6d6cde","url":"https://letterboxd.com/film/they-shoot-horses-dont-they/","title":"They Shoot Horses, Don't They? (1969)","rank":291,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/16/v3/46/iu/slNJESItHPqp1CENEJQUPw8d7WE-0-125-0-187-crop.jpg?v=55162bb367","url":"https://letterboxd.com/film/the-deer-hunter/","title":"The Deer Hunter (1978)","rank":292,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/4/7/8/8/24788-a-dogs-will-0-125-0-187-crop.jpg?v=ca1a117813","url":"https://letterboxd.com/film/a-dogs-will/","title":"A Dog's Will (2000)","rank":293,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/4/7/4/6/3/447463-capernaum-0-125-0-187-crop.jpg?v=83a774f63b","url":"https://letterboxd.com/film/capernaum/","title":"Capernaum (2018)","rank":294,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/6p/om/dp/mc/casino-original-0-125-0-187-crop.jpg?v=4bb9a2596f","url":"https://letterboxd.com/film/casino/","title":"Casino (1995)","rank":295,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/ea/vc/su/y2/fdLOXB8AysEGRL44I1RvoKiWDcW-0-125-0-187-crop.jpg?v=8e18e4f70c","url":"https://letterboxd.com/film/rosemarys-baby/","title":"Rosemary's Baby (1968)","rank":296,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/0/9/6/45096-le-cercle-rouge-0-125-0-187-crop.jpg?v=06cd1c9bcf","url":"https://letterboxd.com/film/le-cercle-rouge/","title":"Le Cercle Rouge (1970)","rank":297,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/h6/xm/om/q7/dOeM4R55TsAFBXCPNIDDMiJkePr-0-125-0-187-crop.jpg?v=09383296c6","url":"https://letterboxd.com/film/little-miss-sunshine/","title":"Little Miss Sunshine (2006)","rank":298,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/8/8/4/1/8/188418-winter-sleep-0-125-0-187-crop.jpg?v=2d7a6353f3","url":"https://letterboxd.com/film/winter-sleep/","title":"Winter Sleep (2014)","rank":299,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/2/4/2/2/9/1024229-meiyazhagan-0-125-0-187-crop.jpg?v=12411597ce","url":"https://letterboxd.com/film/meiyazhagan/","title":"Meiyazhagan (2024)","rank":300,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/wt/r4/hc/iz/pnzuLoE52EiTfjfqRex2uTkH7LB-0-125-0-187-crop.jpg?v=5c24b21874","url":"https://letterboxd.com/film/thelma-louise/","title":"Thelma & Louise (1991)","rank":301,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/2/2/2/36222-the-last-picture-show-0-125-0-187-crop.jpg?v=b81c133f71","url":"https://letterboxd.com/film/the-last-picture-show/","title":"The Last Picture Show (1971)","rank":302,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/8/4/7/3/38473-children-of-heaven-0-125-0-187-crop.jpg?v=7e35efe304","url":"https://letterboxd.com/film/children-of-heaven/","title":"Children of Heaven (1997)","rank":303,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/28/um/1t/jq/dYvyF1RlNokAd1N7Nek0vDpYsV6-0-125-0-187-crop.jpg?v=fc5d71c744","url":"https://letterboxd.com/film/persepolis/","title":"Persepolis (2007)","rank":304,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/7/1/1/9/6/1071196-the-wild-robot-0-125-0-187-crop.jpg?v=a70bdbaea0","url":"https://letterboxd.com/film/the-wild-robot/","title":"The Wild Robot (2024)","rank":305,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/5/4/9/46549-the-kid-0-125-0-187-crop.jpg?v=9a530e0f9c","url":"https://letterboxd.com/film/the-kid/","title":"The Kid (1921)","rank":306,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/2/5/2/50252-joint-security-area-0-125-0-187-crop.jpg?v=c7b3a65cad","url":"https://letterboxd.com/film/joint-security-area/","title":"Joint Security Area (2000)","rank":307,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/99/0o/ps/jk/lWg41zE0FVixkNsFgxnlRyvDYv9-0-125-0-187-crop.jpg?v=ac3af61682","url":"https://letterboxd.com/film/grand-illusion/","title":"Grand Illusion (1937)","rank":308,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/3/2/0/0/4/432004-sound-of-metal-0-125-0-187-crop.jpg?v=289acd955b","url":"https://letterboxd.com/film/sound-of-metal/","title":"Sound of Metal (2019)","rank":309,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/4/5/51945-back-to-the-future-0-125-0-187-crop.jpg?v=b818c8ce28","url":"https://letterboxd.com/film/back-to-the-future/","title":"Back to the Future (1985)","rank":310,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/3/1/5/35315-investigation-of-a-citizen-above-suspicion-0-125-0-187-crop.jpg?v=76a4eb9cdf","url":"https://letterboxd.com/film/investigation-of-a-citizen-above-suspicion/","title":"Investigation of a Citizen Above Suspicion (1970)","rank":311,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/0/0/7/49007-boogie-nights-0-125-0-187-crop.jpg?v=57bef85dc6","url":"https://letterboxd.com/film/boogie-nights/","title":"Boogie Nights (1997)","rank":312,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/7/9/6/50796-au-revoir-les-enfants-0-125-0-187-crop.jpg?v=51b76915aa","url":"https://letterboxd.com/film/au-revoir-les-enfants/","title":"Au Revoir les Enfants (1987)","rank":313,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/9/8/5/6/369856-a-taxi-driver-0-125-0-187-crop.jpg?v=8787b2effd","url":"https://letterboxd.com/film/a-taxi-driver/","title":"A Taxi Driver (2017)","rank":314,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/4u/io/br/dp/drlyoSKDOPnxzJFrRWGqzDsyJvR-0-125-0-187-crop.jpg?v=acbeccd915","url":"https://letterboxd.com/film/a-silent-voice-the-movie/","title":"A Silent Voice: The Movie (2016)","rank":315,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/jm/nq/0c/ke/9oPodyvCWyPMZJDjg29tBfFRwtG-0-125-0-187-crop.jpg?v=9afed9f6aa","url":"https://letterboxd.com/film/unforgiven/","title":"Unforgiven (1992)","rank":316,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/5/8/6/4/55864-good-morning-0-125-0-187-crop.jpg?v=1793183742","url":"https://letterboxd.com/film/good-morning/","title":"Good Morning (1959)","rank":317,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/3/1/5/47315-the-sting-0-125-0-187-crop.jpg?v=7f2c11ddf4","url":"https://letterboxd.com/film/the-sting/","title":"The Sting (1973)","rank":318,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/7/0/51570-rashomon-0-125-0-187-crop.jpg?v=f8eb7c45da","url":"https://letterboxd.com/film/rashomon/","title":"Rashomon (1950)","rank":319,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/6/3/4/6/0/363460-night-is-short-walk-on-girl-0-125-0-187-crop.jpg?v=ea41691f71","url":"https://letterboxd.com/film/night-is-short-walk-on-girl/","title":"Night Is Short, Walk On Girl (2017)","rank":320,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/7/9/5/5/1/179551-hope-0-125-0-187-crop.jpg?v=b04f20b036","url":"https://letterboxd.com/film/hope-2013/","title":"Hope (2013)","rank":321,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/bi/e2/9h/of/ivRkXDUcdBZxQiYw5R99ZJM0CpA-0-125-0-187-crop.jpg?v=5ab043bd2f","url":"https://letterboxd.com/film/playtime/","title":"PlayTime (1967)","rank":322,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/7/7/2/2/3/2/772232-hamnet-0-125-0-187-crop.jpg?v=631489314d","url":"https://letterboxd.com/film/hamnet/","title":"Hamnet (2025)","rank":323,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/7/2/3/6/27236-comrades-almost-a-love-story-0-125-0-187-crop.jpg?v=797e6703f5","url":"https://letterboxd.com/film/comrades-almost-a-love-story/","title":"Comrades, Almost a Love Story (1996)","rank":324,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/8/0/3/7/508037-rrr-0-125-0-187-crop.jpg?v=4e4649b7f9","url":"https://letterboxd.com/film/rrr/","title":"RRR (2022)","rank":325,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/7/9/2/9/1/679291-drive-my-car-0-125-0-187-crop.jpg?v=9e1f7c9f35","url":"https://letterboxd.com/film/drive-my-car/","title":"Drive My Car (2021)","rank":326,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/8/2/4/8/38248-mind-game-0-125-0-187-crop.jpg?v=3e94750fec","url":"https://letterboxd.com/film/mind-game/","title":"Mind Game (2004)","rank":327,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/1/1/9/6/6/911966-haikyu-the-dumpster-battle-0-125-0-187-crop.jpg?v=eb94163e7b","url":"https://letterboxd.com/film/haikyu-the-dumpster-battle/","title":"HAIKYU!! The Dumpster Battle (2024)","rank":328,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/90/gn/c7/9k/qAwFbszz0kRyTuXmMeKQZCX3Q2O-0-125-0-187-crop.jpg?v=192bde15c6","url":"https://letterboxd.com/film/moonlight-2016/","title":"Moonlight (2016)","rank":329,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/5/9/5/0/55950-a-face-in-the-crowd-0-125-0-187-crop.jpg?v=47239deecd","url":"https://letterboxd.com/film/a-face-in-the-crowd/","title":"A Face in the Crowd (1957)","rank":330,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/3/7/6/6/13766-love-streams-0-125-0-187-crop.jpg?v=944feb2e19","url":"https://letterboxd.com/film/love-streams/","title":"Love Streams (1984)","rank":331,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/7/4/4/47744-the-conformist-0-125-0-187-crop.jpg?v=8552e23bed","url":"https://letterboxd.com/film/the-conformist/","title":"The Conformist (1970)","rank":332,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/l0/l4/6c/7v/29veIwD38rVL2qY74emXQw4y25H-0-125-0-187-crop.jpg?v=6e44829670","url":"https://letterboxd.com/film/full-metal-jacket/","title":"Full Metal Jacket (1987)","rank":333,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/2/9/1/8/22918-pixote-0-125-0-187-crop.jpg?v=c69d3e271c","url":"https://letterboxd.com/film/pixote/","title":"Pixote (1980)","rank":334,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/8/2/7/2/18272-through-the-olive-trees-0-125-0-187-crop.jpg?v=ce04292aa8","url":"https://letterboxd.com/film/through-the-olive-trees/","title":"Through the Olive Trees (1994)","rank":335,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/1/2/3/5/41235-in-a-lonely-place-0-125-0-187-crop.jpg?v=ad615c5733","url":"https://letterboxd.com/film/in-a-lonely-place/","title":"In a Lonely Place (1950)","rank":336,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/7t/tv/1b/v8/200663-in-the-name-of-the-father-0-125-0-187-crop.jpg?v=6877395883","url":"https://letterboxd.com/film/in-the-name-of-the-father-1993/","title":"In the Name of the Father (1993)","rank":337,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/8/8/3/6/98836-gangs-of-wasseypur-part-2-0-125-0-187-crop.jpg?v=55cfdb1bbf","url":"https://letterboxd.com/film/gangs-of-wasseypur-part-2/","title":"Gangs of Wasseypur – Part 2 (2012)","rank":338,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/0/2/51202-the-general-0-125-0-187-crop.jpg?v=8214c74694","url":"https://letterboxd.com/film/the-general/","title":"The General (1926)","rank":339,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/4/6/0/6/34606-linda-linda-linda-0-125-0-187-crop.jpg?v=8a8c1ef4f8","url":"https://letterboxd.com/film/linda-linda-linda/","title":"Linda Linda Linda (2005)","rank":340,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/7/5/6/47756-my-neighbor-totoro-0-125-0-187-crop.jpg?v=749abe71ad","url":"https://letterboxd.com/film/my-neighbor-totoro/","title":"My Neighbor Totoro (1988)","rank":341,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/wm/nu/cy/pm/ivans-0-125-0-187-crop.jpg?v=0f5fe79fd4","url":"https://letterboxd.com/film/ivans-childhood/","title":"Ivan's Childhood (1962)","rank":342,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/8/6/6/2/7/5/866275-joyland-0-125-0-187-crop.jpg?v=b0167b7240","url":"https://letterboxd.com/film/joyland-2022/","title":"Joyland (2022)","rank":343,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/2/5/51525-the-grapes-of-wrath-0-125-0-187-crop.jpg?v=1f98655d7f","url":"https://letterboxd.com/film/the-grapes-of-wrath/","title":"The Grapes of Wrath (1940)","rank":344,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/7/7/9/42779-coraline-0-125-0-187-crop.jpg?v=b792483e2a","url":"https://letterboxd.com/film/coraline/","title":"Coraline (2009)","rank":345,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/rj/sn/o2/md/5U7mo8mMVNoVVF1I0YDLxvaGrXv-0-125-0-187-crop.jpg?v=1f4e9e34e4","url":"https://letterboxd.com/film/dogville/","title":"Dogville (2003)","rank":346,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/2/7/9/0/9/327909-my-life-as-a-zucchini-0-125-0-187-crop.jpg?v=bd9c2b849c","url":"https://letterboxd.com/film/my-life-as-a-zucchini/","title":"My Life as a Zucchini (2016)","rank":347,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/ly/0v/ey/u7/pM20xF4WFyX7G3ie0YBXFp75aEC-0-125-0-187-crop.jpg?v=bc8a28c252","url":"https://letterboxd.com/film/amelie/","title":"Amélie (2001)","rank":348,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/3/7/51937-spring-summer-fall-winter-and-spring-0-125-0-187-crop.jpg?v=b2bf33e3ae","url":"https://letterboxd.com/film/spring-summer-fall-winter-and-spring/","title":"Spring, Summer, Fall, Winter... and Spring (2003)","rank":349,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/3/7/6/6/503766-kumbalangi-nights-0-125-0-187-crop.jpg?v=c0c5d758d8","url":"https://letterboxd.com/film/kumbalangi-nights/","title":"Kumbalangi Nights (2019)","rank":350,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/3/8/7/5/1/438751-klaus-0-125-0-187-crop.jpg?v=f935de3efa","url":"https://letterboxd.com/film/klaus/","title":"Klaus (2019)","rank":351,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/6/9/51969-nausicaa-of-the-valley-of-the-wind-0-125-0-187-crop.jpg?v=059bc2bbc0","url":"https://letterboxd.com/film/nausicaa-of-the-valley-of-the-wind/","title":"Nausicaä of the Valley of the Wind (1984)","rank":352,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/4/3/6/0/5/243605-who-killed-captain-alex--0-125-0-187-crop.jpg?v=5011bd5350","url":"https://letterboxd.com/film/who-killed-captain-alex/","title":"Who Killed Captain Alex? (2010)","rank":353,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/4/3/51843-north-by-northwest-0-125-0-187-crop.jpg?v=b7064eeb7d","url":"https://letterboxd.com/film/north-by-northwest/","title":"North by Northwest (1959)","rank":354,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/1e/n7/st/bb/eQpVD55Kqhx0l4HGvZasYWEMXXJ-0-125-0-187-crop.jpg?v=fc2b368c4e","url":"https://letterboxd.com/film/a-prophet/","title":"A Prophet (2009)","rank":355,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/8/6/9/50869-day-for-night-0-125-0-187-crop.jpg?v=2330f1bf19","url":"https://letterboxd.com/film/day-for-night/","title":"Day for Night (1973)","rank":356,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/2/5/51325-diabolique-0-125-0-187-crop.jpg?v=4b7fb60833","url":"https://letterboxd.com/film/diabolique-1955/","title":"Diabolique (1955)","rank":357,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/5/1/9/45519-the-return-0-125-0-187-crop.jpg?v=ddad77d216","url":"https://letterboxd.com/film/the-return/","title":"The Return (2003)","rank":358,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/4/8/51348-roman-holiday-0-125-0-187-crop.jpg?v=7329a156b1","url":"https://letterboxd.com/film/roman-holiday/","title":"Roman Holiday (1953)","rank":359,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/4/2/3/5/504235-better-days-0-125-0-187-crop.jpg?v=f4808eb58f","url":"https://letterboxd.com/film/better-days-2019/","title":"Better Days (2019)","rank":360,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/7/5/2/50752-the-long-goodbye-0-125-0-187-crop.jpg?v=09d57c0d87","url":"https://letterboxd.com/film/the-long-goodbye/","title":"The Long Goodbye (1973)","rank":361,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/5/8/51758-rio-bravo-0-125-0-187-crop.jpg?v=ee2a54d80b","url":"https://letterboxd.com/film/rio-bravo/","title":"Rio Bravo (1959)","rank":362,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/cy/cy/d9/jb/the-cook-the-thief-0-125-0-187-crop.jpg?v=7ca169fca2","url":"https://letterboxd.com/film/the-cook-the-thief-his-wife-her-lover/","title":"The Cook, the Thief, His Wife & Her Lover (1989)","rank":363,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/7/0/2/2702-citizen-kane-0-125-0-187-crop.jpg?v=56bbc53dfd","url":"https://letterboxd.com/film/citizen-kane/","title":"Citizen Kane (1941)","rank":364,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/b3/fr/od/2f/jopVQl2gYGPeSfEfDX9ZktlG0In-0-125-0-187-crop.jpg?v=355ee6a895","url":"https://letterboxd.com/film/all-about-my-mother/","title":"All About My Mother (1999)","rank":365,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/ok/r9/j1/ng/qtgCyKmvxdq8tCozWjwPDcJzUMh-0-125-0-187-crop.jpg?v=7bcc39c23c","url":"https://letterboxd.com/film/the-straight-story/","title":"The Straight Story (1999)","rank":366,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/5/1/2/7/7/951277-one-battle-after-another-0-125-0-187-crop.jpg?v=d27c4cc662","url":"https://letterboxd.com/film/one-battle-after-another/","title":"One Battle After Another (2025)","rank":367,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/9/0/8/2/39082-the-shop-around-the-corner-0-125-0-187-crop.jpg?v=a4fee3dd22","url":"https://letterboxd.com/film/the-shop-around-the-corner/","title":"The Shop Around the Corner (1940)","rank":368,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/cq/ht/cp/b9/7Zr0EuDMcIvnJREsLmaAWi5x7mV-0-125-0-187-crop.jpg?v=2a2340c9fd","url":"https://letterboxd.com/film/what-ever-happened-to-baby-jane/","title":"What Ever Happened to Baby Jane? (1962)","rank":369,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/2/1/51821-stand-by-me-0-125-0-187-crop.jpg?v=b3163b5def","url":"https://letterboxd.com/film/stand-by-me/","title":"Stand by Me (1986)","rank":370,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/2/0/0/50200-the-fire-within-0-125-0-187-crop.jpg?v=9e09f936ad","url":"https://letterboxd.com/film/the-fire-within/","title":"The Fire Within (1963)","rank":371,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/8/5/51685-la-strada-0-125-0-187-crop.jpg?v=1748210a21","url":"https://letterboxd.com/film/la-strada/","title":"La Strada (1954)","rank":372,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/9/0/51990-amores-perros-0-125-0-187-crop.jpg?v=f9c46ae728","url":"https://letterboxd.com/film/amores-perros/","title":"Amores Perros (2000)","rank":373,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/6/7/1/3/26713-whisper-of-the-heart-0-125-0-187-crop.jpg?v=d1e50d223e","url":"https://letterboxd.com/film/whisper-of-the-heart/","title":"Whisper of the Heart (1995)","rank":374,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/0/1/3/45013-hard-boiled-0-125-0-187-crop.jpg?v=4bc5621882","url":"https://letterboxd.com/film/hard-boiled/","title":"Hard Boiled (1992)","rank":375,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/0/7/4/8/40748-threads-0-125-0-187-crop.jpg?v=6dd497145b","url":"https://letterboxd.com/film/threads/","title":"Threads (1984)","rank":376,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/6/1/1/51611-cleo-from-5-to-7-0-125-0-187-crop.jpg?v=57e2214b3d","url":"https://letterboxd.com/film/cleo-from-5-to-7/","title":"Cléo from 5 to 7 (1962)","rank":377,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/2/9/8/6/8/129868-like-father-like-son-0-125-0-187-crop.jpg?v=bef162387c","url":"https://letterboxd.com/film/like-father-like-son-2013/","title":"Like Father, Like Son (2013)","rank":378,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/6/1/51261-all-the-president-s-men-0-125-0-187-crop.jpg?v=ca94d507b0","url":"https://letterboxd.com/film/all-the-presidents-men/","title":"All the President's Men (1976)","rank":379,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/r4/np/q5/te/mSmiB8XjUnR1GSIljuCPGsk0cwX-0-125-0-187-crop.jpg?v=b3f603929c","url":"https://letterboxd.com/film/little-women-2019/","title":"Little Women (2019)","rank":380,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/9/3/51493-sunrise-a-song-of-two-humans-0-125-0-187-crop.jpg?v=0cf76799f9","url":"https://letterboxd.com/film/sunrise-a-song-of-two-humans/","title":"Sunrise: A Song of Two Humans (1927)","rank":381,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/v1/3q/s4/aa/memento-0-125-0-187-crop.jpg?v=80f0732247","url":"https://letterboxd.com/film/memento/","title":"Memento (2000)","rank":382,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/8/4/0/51840-ali-fear-eats-the-soul-0-125-0-187-crop.jpg?v=7a9659c4c6","url":"https://letterboxd.com/film/ali-fear-eats-the-soul/","title":"Ali: Fear Eats the Soul (1974)","rank":383,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/4/0/9/45409-shutter-island-0-125-0-187-crop.jpg?v=85dd4c38e3","url":"https://letterboxd.com/film/shutter-island/","title":"Shutter Island (2010)","rank":384,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/7/9/8/8/8/179888-gueros-0-125-0-187-crop.jpg?v=363c5f44ee","url":"https://letterboxd.com/film/gueros/","title":"Güeros (2014)","rank":385,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/5/2/51952-gladiator-2000-0-125-0-187-crop.jpg?v=0071a74571","url":"https://letterboxd.com/film/gladiator-2000/","title":"Gladiator (2000)","rank":386,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/1/8/51518-the-matrix-0-125-0-187-crop.jpg?v=fc7c366afe","url":"https://letterboxd.com/film/the-matrix/","title":"The Matrix (1999)","rank":387,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/0/8/51908-all-quiet-on-the-western-front-0-125-0-187-crop.jpg?v=3176e51c2c","url":"https://letterboxd.com/film/all-quiet-on-the-western-front/","title":"All Quiet on the Western Front (1930)","rank":388,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/5/2/51752-rome-open-city-0-125-0-187-crop.jpg?v=5f373e3c23","url":"https://letterboxd.com/film/rome-open-city/","title":"Rome, Open City (1945)","rank":389,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/0/0/8/33008-the-exterminating-angel-0-125-0-187-crop.jpg?v=2d01d47687","url":"https://letterboxd.com/film/the-exterminating-angel/","title":"The Exterminating Angel (1962)","rank":390,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/8/8/1/3/98813-ernest-celestine-0-125-0-187-crop.jpg?v=fe502c1eba","url":"https://letterboxd.com/film/ernest-celestine/","title":"Ernest & Celestine (2012)","rank":391,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/1/0/0/6/61006-once-upon-a-time-in-anatolia-0-125-0-187-crop.jpg?v=71d455e4d7","url":"https://letterboxd.com/film/once-upon-a-time-in-anatolia/","title":"Once Upon a Time in Anatolia (2011)","rank":392,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/8/9/3/49893-it-happened-one-night-0-125-0-187-crop.jpg?v=295aec1a60","url":"https://letterboxd.com/film/it-happened-one-night/","title":"It Happened One Night (1934)","rank":393,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/xh/j7/g3/yc/lmT09SibdM53xWIzJmKSK4ONcB7-0-125-0-187-crop.jpg?v=8afce6f62c","url":"https://letterboxd.com/film/the-second-mother/","title":"The Second Mother (2015)","rank":394,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/1/3/3/5/7/1013357-sentimental-value-2025-0-125-0-187-crop.jpg?v=e89e64a309","url":"https://letterboxd.com/film/sentimental-value-2025/","title":"Sentimental Value (2025)","rank":395,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/x9/ji/ih/xp/1RmUfX3LcS897GhUWrWp5nRADo4-0-125-0-187-crop.jpg?v=a432fbfc58","url":"https://letterboxd.com/film/cabaret/","title":"Cabaret (1972)","rank":396,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/d9/ak/bf/ux/mHdlmzflukTX2a2w6rwOkCix34v-0-125-0-187-crop.jpg?v=81bd682d39","url":"https://letterboxd.com/film/mother-2009/","title":"Mother (2009)","rank":397,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/0/1/8/51018-touch-of-evil-0-125-0-187-crop.jpg?v=279a6824a4","url":"https://letterboxd.com/film/touch-of-evil/","title":"Touch of Evil (1958)","rank":398,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/7/0/4/2704-forrest-gump-0-125-0-187-crop.jpg?v=173bc04cf0","url":"https://letterboxd.com/film/forrest-gump/","title":"Forrest Gump (1994)","rank":399,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/4/9/1/47491-tokyo-sonata-0-125-0-187-crop.jpg?v=5a599cbfec","url":"https://letterboxd.com/film/tokyo-sonata/","title":"Tokyo Sonata (2008)","rank":400,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/dh/ll/mx/zc/hvSj4duLGAeXusBMKF7w7BKKsq5-0-125-0-187-crop.jpg?v=f084e56615","url":"https://letterboxd.com/film/nashville/","title":"Nashville (1975)","rank":401,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/yt/ae/iz/kj/bIjkE9Og0nulRycj144sCcQcsZ6-0-125-0-187-crop.jpg?v=a571e4c644","url":"https://letterboxd.com/film/black-swan/","title":"Black Swan (2010)","rank":402,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/8/2/51482-butch-cassidy-and-the-sundance-kid-0-125-0-187-crop.jpg?v=1d6d9ae6dc","url":"https://letterboxd.com/film/butch-cassidy-and-the-sundance-kid/","title":"Butch Cassidy and the Sundance Kid (1969)","rank":403,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/4/7/0/51470-on-the-waterfront-0-125-0-187-crop.jpg?v=ab41f427a0","url":"https://letterboxd.com/film/on-the-waterfront/","title":"On the Waterfront (1954)","rank":404,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/1/4/4/7/41447-all-about-lily-chou-chou-0-125-0-187-crop.jpg?v=7db4522cd0","url":"https://letterboxd.com/film/all-about-lily-chou-chou/","title":"All About Lily Chou-Chou (2001)","rank":405,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/2/7/8/0/62780-mad-max-fury-road-0-125-0-187-crop.jpg?v=37c5424b1f","url":"https://letterboxd.com/film/mad-max-fury-road/","title":"Mad Max: Fury Road (2015)","rank":406,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/2/9/6/49296-the-spirit-of-the-beehive-0-125-0-187-crop.jpg?v=4e157c1c49","url":"https://letterboxd.com/film/the-spirit-of-the-beehive/","title":"The Spirit of the Beehive (1973)","rank":407,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/2/0/3/11203-the-green-ray-0-125-0-187-crop.jpg?v=54079b1505","url":"https://letterboxd.com/film/the-green-ray/","title":"The Green Ray (1986)","rank":408,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/5/3/8/4/335384-phantom-thread-0-125-0-187-crop.jpg?v=6b47f80ec7","url":"https://letterboxd.com/film/phantom-thread/","title":"Phantom Thread (2017)","rank":409,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/9/2/0/7/39207-the-children-s-hour-0-125-0-187-crop.jpg?v=a54d339e21","url":"https://letterboxd.com/film/the-childrens-hour/","title":"The Children's Hour (1961)","rank":410,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/0/6/6/4/40664-after-life-0-125-0-187-crop.jpg?v=2c31c69fa9","url":"https://letterboxd.com/film/after-life/","title":"After Life (1998)","rank":411,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/1/6/7/3/0/16730-my-night-at-maud-s-0-125-0-187-crop.jpg?v=e473eaefee","url":"https://letterboxd.com/film/my-night-at-mauds/","title":"My Night at Maud's (1969)","rank":412,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/z9/j9/kx/ve/l3r5MgeN0UUySPbf6aWeUyKGdb2-0-125-0-187-crop.jpg?v=0185077fb6","url":"https://letterboxd.com/film/synecdoche-new-york/","title":"Synecdoche, New York (2008)","rank":413,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/1/9/2/0/41920-vampire-hunter-d-bloodlust-0-125-0-187-crop.jpg?v=ff931c0f5b","url":"https://letterboxd.com/film/vampire-hunter-d-bloodlust/","title":"Vampire Hunter D: Bloodlust (2000)","rank":414,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/4/8/9/45489-fallen-angels-0-125-0-187-crop.jpg?v=26d8dd7207","url":"https://letterboxd.com/film/fallen-angels/","title":"Fallen Angels (1995)","rank":415,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/0k/gq/x9/2w/wYkiNNMM1O5c2yEcj8Lf9UbaB1a-0-125-0-187-crop.jpg?v=5dda66ba4c","url":"https://letterboxd.com/film/short-term-12-2013/","title":"Short Term 12 (2013)","rank":416,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/9/5/9/8/2/9/959829-memoir-of-a-snail-0-125-0-187-crop.jpg?v=e23dff99a0","url":"https://letterboxd.com/film/memoir-of-a-snail/","title":"Memoir of a Snail (2024)","rank":417,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/alternative-poster/7/8/4/3/2/8/p/bAFmcrCpXsJis5q0aaXvCz3dTiX-0-125-0-187-crop.jpg?v=0d462642e3","url":"https://letterboxd.com/film/oppenheimer-2023/","title":"Oppenheimer (2023)","rank":418,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/4/8/0/7/44807-lilya-4-ever-0-125-0-187-crop.jpg?v=d54f518af6","url":"https://letterboxd.com/film/lilya-4-ever/","title":"Lilya 4-ever (2002)","rank":419,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/2/6/7/1/62671-12-years-a-slave-0-125-0-187-crop.jpg?v=f29aef4645","url":"https://letterboxd.com/film/12-years-a-slave/","title":"12 Years a Slave (2013)","rank":420,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/8/5/6/2/48562-the-great-escape-0-125-0-187-crop.jpg?v=fb82037284","url":"https://letterboxd.com/film/the-great-escape/","title":"The Great Escape (1963)","rank":421,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/rv/fr/9y/nj/oc7XMMpoDuXf7ZeLMNjw8VrHdrB-0-125-0-187-crop.jpg?v=d886332e9b","url":"https://letterboxd.com/film/through-a-glass-darkly/","title":"Through a Glass Darkly (1961)","rank":422,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/7/7/2/3/47723-carandiru-0-125-0-187-crop.jpg?v=7a37590a95","url":"https://letterboxd.com/film/carandiru/","title":"Carandiru (2003)","rank":423,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/2/7/0/6/2706-star-wars-0-125-0-187-crop.jpg?v=f1f1271bf5","url":"https://letterboxd.com/film/star-wars/","title":"Star Wars (1977)","rank":424,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/d4/0z/wv/pr/xmW3o49z7iExUsren4R4QyN890H-0-125-0-187-crop.jpg?v=03127fc33b","url":"https://letterboxd.com/film/hiroshima-mon-amour/","title":"Hiroshima Mon Amour (1959)","rank":425,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/11/m8/qg/qc/1qbMudClWdExuNL24AphbTq2sjN-0-125-0-187-crop.jpg?v=dc197a6ec9","url":"https://letterboxd.com/film/cool-hand-luke/","title":"Cool Hand Luke (1967)","rank":426,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/6/7/9/1/9/67919-silenced-0-125-0-187-crop.jpg?v=ff96e4b05d","url":"https://letterboxd.com/film/silenced/","title":"Silenced (2011)","rank":427,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/4/3/5/50435-alice-in-the-cities-0-125-0-187-crop.jpg?v=bd7af06262","url":"https://letterboxd.com/film/alice-in-the-cities/","title":"Alice in the Cities (1974)","rank":428,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/alternative-poster/5/9/1/0/5/3/p/gXt3eVpaBq6q9SaLDrgSnzsUyIl-0-125-0-187-crop.jpg?v=f6cb015a1f","url":"https://letterboxd.com/film/past-lives/","title":"Past Lives (2023)","rank":429,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/7/9/9/0/6/8/799068-blue-giant-0-125-0-187-crop.jpg?v=ca030fb4b1","url":"https://letterboxd.com/film/blue-giant/","title":"Blue Giant (2023)","rank":430,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/0/9/7/45097-the-virgin-spring-0-125-0-187-crop.jpg?v=a96d692d1e","url":"https://letterboxd.com/film/the-virgin-spring/","title":"The Virgin Spring (1960)","rank":431,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/ob/wg/lb/jd/w16MygFtasBBVfCJZQwsuwyKksc-0-125-0-187-crop.jpg?v=96eb689ac7","url":"https://letterboxd.com/film/american-history-x/","title":"American History X (1998)","rank":432,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/yz/dm/zk/5z/5vG3XyQNxOkl2Qd7D8MzMoY6sm2-0-125-0-187-crop.jpg?v=660de4097f","url":"https://letterboxd.com/film/mulan/","title":"Mulan (1998)","rank":433,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/4/2/51942-three-colors-blue-0-125-0-187-crop.jpg?v=2f5ab6d19e","url":"https://letterboxd.com/film/three-colours-blue/","title":"Three Colours: Blue (1993)","rank":434,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/0/4/7/51047-pan-s-labyrinth-0-125-0-187-crop.jpg?v=79f89e7325","url":"https://letterboxd.com/film/pans-labyrinth/","title":"Pan's Labyrinth (2006)","rank":435,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/0/9/51909-brokeback-mountain-0-125-0-187-crop.jpg?v=40ad2b59a0","url":"https://letterboxd.com/film/brokeback-mountain/","title":"Brokeback Mountain (2005)","rank":436,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/2/9/5/7/1/429571-the-wolf-house-0-125-0-187-crop.jpg?v=34ae08eff4","url":"https://letterboxd.com/film/the-wolf-house/","title":"The Wolf House (2018)","rank":437,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/00/8p/hs/qg/4TXzIp16Ofdw2bNFnLbfVI9QDhr-0-125-0-187-crop.jpg?v=6f7826aa6e","url":"https://letterboxd.com/film/mustang-2015/","title":"Mustang (2015)","rank":438,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/7/8/1/51781-fargo-0-125-0-187-crop.jpg?v=44835e3b35","url":"https://letterboxd.com/film/fargo/","title":"Fargo (1996)","rank":439,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/9v/kq/3h/os/i99RyDuRDhZEqgCEeZ5eKZ41bMh-0-125-0-187-crop.jpg?v=6633629edd","url":"https://letterboxd.com/film/pride-2014/","title":"Pride (2014)","rank":440,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/6/5/51965-raiders-of-the-lost-ark-0-125-0-187-crop.jpg?v=2b066bfd52","url":"https://letterboxd.com/film/raiders-of-the-lost-ark/","title":"Raiders of the Lost Ark (1981)","rank":441,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/2/0/1/51201-the-gold-rush-0-125-0-187-crop.jpg?v=02492191ed","url":"https://letterboxd.com/film/the-gold-rush/","title":"The Gold Rush (1925)","rank":442,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/8/1/3/8/4/0/813840-society-of-the-snow-0-125-0-187-crop.jpg?v=c75af7d2b8","url":"https://letterboxd.com/film/society-of-the-snow/","title":"Society of the Snow (2023)","rank":443,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/2/6/4/35264-punishment-park-0-125-0-187-crop.jpg?v=8756e64afb","url":"https://letterboxd.com/film/punishment-park/","title":"Punishment Park (1971)","rank":444,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/sm/upload/6o/3u/jq/67/6UVH3OY6D56SKumoD40ettf9Lyu-0-125-0-187-crop.jpg?v=6580dae343","url":"https://letterboxd.com/film/the-great-silence/","title":"The Great Silence (1968)","rank":445,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/2/9/51529-the-conversation-0-125-0-187-crop.jpg?v=12ad21bbbf","url":"https://letterboxd.com/film/the-conversation/","title":"The Conversation (1974)","rank":446,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/2/1/7/46217-eat-drink-man-woman-0-125-0-187-crop.jpg?v=e5de4feefc","url":"https://letterboxd.com/film/eat-drink-man-woman/","title":"Eat Drink Man Woman (1994)","rank":447,"rating":4.2},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/8/5/0/45850-the-killer-0-125-0-187-crop.jpg?v=d65baa059e","url":"https://letterboxd.com/film/the-killer/","title":"The Killer (1989)","rank":448,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/6d/b1/v2/4j/intouchables-0-125-0-187-crop.jpg?v=98a4b40496","url":"https://letterboxd.com/film/the-intouchables/","title":"The Intouchables (2011)","rank":449,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/2/3/3/8/3/23383-3-women-0-125-0-187-crop.jpg?v=dfecc1befb","url":"https://letterboxd.com/film/3-women/","title":"3 Women (1977)","rank":450,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/5/9/6/51596-dial-m-for-murder-0-125-0-187-crop.jpg?v=450dd6cd01","url":"https://letterboxd.com/film/dial-m-for-murder/","title":"Dial M for Murder (1954)","rank":451,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/6/7/51167-the-leopard-0-125-0-187-crop.jpg?v=7b7c331fe4","url":"https://letterboxd.com/film/the-leopard/","title":"The Leopard (1963)","rank":452,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/3k/22/wx/tu/jEeyGsyoiRPwwxDkR1WWNT8eoyN-0-125-0-187-crop.jpg?v=71eddcb5b8","url":"https://letterboxd.com/film/midnight-cowboy/","title":"Midnight Cowboy (1969)","rank":453,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/51/v9/nm/f3/zW47oIH3bc3ggmmmzTvKqM4Fqjk-0-125-0-187-crop.jpg?v=09ff6e7489","url":"https://letterboxd.com/film/sanjuro/","title":"Sanjuro (1962)","rank":454,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/8/8/9/4/38894-seconds-0-125-0-187-crop.jpg?v=d14e2964fe","url":"https://letterboxd.com/film/seconds/","title":"Seconds (1966)","rank":455,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/6/4/9/1/2/64912-the-terrorizers-0-125-0-187-crop.jpg?v=fb9b8ed62c","url":"https://letterboxd.com/film/terrorizers/","title":"Terrorizers (1986)","rank":456,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/1/6/1/51161-the-hidden-fortress-0-125-0-187-crop.jpg?v=5a612cfff9","url":"https://letterboxd.com/film/the-hidden-fortress/","title":"The Hidden Fortress (1958)","rank":457,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/3/9/0/51390-monty-python-and-the-holy-grail-0-125-0-187-crop.jpg?v=a294ae5def","url":"https://letterboxd.com/film/monty-python-and-the-holy-grail/","title":"Monty Python and the Holy Grail (1975)","rank":458,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/2/8/5/6/4/5/285645-i-dream-in-another-language-0-125-0-187-crop.jpg?v=8534f64fa4","url":"https://letterboxd.com/film/i-dream-in-another-language/","title":"I Dream in Another Language (2017)","rank":459,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/8i/hx/wi/64/jshxdvf8A7oQqBAH3GFwXRwDyCX-0-125-0-187-crop.jpg?v=454045ddc4","url":"https://letterboxd.com/film/pink-floyd-the-wall/","title":"Pink Floyd: The Wall (1982)","rank":460,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/x6/il/2h/qf/3LS2qYsmdYoSwQWJulK73lDfz52-0-125-0-187-crop.jpg?v=21ffb44772","url":"https://letterboxd.com/film/nine-queens/","title":"Nine Queens (2000)","rank":461,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/ze/gg/k9/62/breaking-the-waves-0-125-0-187-crop.jpg?v=ef92445eaa","url":"https://letterboxd.com/film/breaking-the-waves/","title":"Breaking the Waves (1996)","rank":462,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/5e/rk/0e/99/C70E830B-E641-4CD4-87B3-8DFB91383E20-0-125-0-187-crop.jpg?v=359a791d0d","url":"https://letterboxd.com/film/kikis-delivery-service/","title":"Kiki's Delivery Service (1989)","rank":463,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/9/3/6/3/39363-the-sword-of-doom-0-125-0-187-crop.jpg?v=97b875d3c7","url":"https://letterboxd.com/film/the-sword-of-doom/","title":"The Sword of Doom (1966)","rank":464,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/1/8/8/4/9/7/188497-wild-tales-0-125-0-187-crop.jpg?v=8765a5ebdf","url":"https://letterboxd.com/film/wild-tales/","title":"Wild Tales (2014)","rank":465,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/9/2/5/0/3/7/925037-there-s-still-tomorrow-0-125-0-187-crop.jpg?v=00e897185a","url":"https://letterboxd.com/film/theres-still-tomorrow/","title":"There's Still Tomorrow (2023)","rank":466,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/1/9/3/9/51939-scarface-0-125-0-187-crop.jpg?v=e64e66a6b8","url":"https://letterboxd.com/film/scarface-1983/","title":"Scarface (1983)","rank":467,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/u0/4o/op/yx/g7spS2Y4SZoQoC6Hn7zoqEqdYqR-0-125-0-187-crop.jpg?v=6d1aaa720c","url":"https://letterboxd.com/film/reservoir-dogs/","title":"Reservoir Dogs (1992)","rank":468,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/kj/2i/dj/q6/jQuRu615tCfZKJzGCKzGbuIsfmP-0-125-0-187-crop.jpg?v=89036aefa7","url":"https://letterboxd.com/film/the-umbrellas-of-cherbourg/","title":"The Umbrellas of Cherbourg (1964)","rank":469,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/8/9/9/9/38999-3-idiots-0-125-0-187-crop.jpg?v=890bae83d8","url":"https://letterboxd.com/film/3-idiots/","title":"3 Idiots (2009)","rank":470,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/nq/jo/26/tn/dAC0hkYmz5ZOCHURZCyj9isPMPd-0-125-0-187-crop.jpg?v=b3dac3ffd7","url":"https://letterboxd.com/film/pride-prejudice/","title":"Pride & Prejudice (2005)","rank":471,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/0/9/5/4/50954-rope-0-125-0-187-crop.jpg?v=bd8d1695a5","url":"https://letterboxd.com/film/rope/","title":"Rope (1948)","rank":472,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/3/2/1/1/33211-mccabe-mrs-miller-0-125-0-187-crop.jpg?v=63e0704219","url":"https://letterboxd.com/film/mccabe-mrs-miller/","title":"McCabe & Mrs. Miller (1971)","rank":473,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/a3/0q/kf/h8/jUFjMoLh8T2CWzHUSjKCojI5SHu-0-125-0-187-crop.jpg?v=6285ee260e","url":"https://letterboxd.com/film/harry-potter-and-the-prisoner-of-azkaban/","title":"Harry Potter and the Prisoner of Azkaban (2004)","rank":474,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/2/2/1/3/5/22135-the-servant-0-125-0-187-crop.jpg?v=8a121ed37d","url":"https://letterboxd.com/film/the-servant/","title":"The Servant (1963)","rank":475,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/3/1/1/7/353117-get-out-0-125-0-187-crop.jpg?v=136acec030","url":"https://letterboxd.com/film/get-out-2017/","title":"Get Out (2017)","rank":476,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/4/5/1/5/6/1045156-souleymanes-story-0-125-0-187-crop.jpg?v=1f995b49ce","url":"https://letterboxd.com/film/souleymanes-story/","title":"Souleymane's Story (2024)","rank":477,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/mx/hx/fm/03/uovgR063sBxGHQWD8YzQm4WJX4-0-125-0-187-crop.jpg?v=75ea9132cc","url":"https://letterboxd.com/film/fitzcarraldo/","title":"Fitzcarraldo (1982)","rank":478,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/ml/ms/2l/70/qVm0rfvoT72pabRR87AE36kxmR0-0-125-0-187-crop.jpg?v=36bbffd5c5","url":"https://letterboxd.com/film/faust-1926/","title":"Faust (1926)","rank":479,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/0r/r7/c6/7e/hIXX3IRFy0InUOmYeWjvhCAgQNj-0-125-0-187-crop.jpg?v=d158027eb4","url":"https://letterboxd.com/film/how-to-train-your-dragon/","title":"How to Train Your Dragon (2010)","rank":480,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/1/1/9/7/4/9/9/1197499-marty-supreme-0-125-0-187-crop.jpg?v=b14a26bb43","url":"https://letterboxd.com/film/marty-supreme/","title":"Marty Supreme (2025)","rank":481,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/1/2/8/9/8/12898-le-bonheur-0-125-0-187-crop.jpg?v=a14d5e2ec3","url":"https://letterboxd.com/film/happiness-1965/","title":"Le Bonheur (1965)","rank":482,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/3u/dy/qd/qd/4Iu5f2nv7huqvuYkmZvSPOtbFjs-0-125-0-187-crop.jpg?v=0fc28fdf2c","url":"https://letterboxd.com/film/arrival-2016/","title":"Arrival (2016)","rank":483,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/4/2/1/35421-the-color-of-pomegranates-0-125-0-187-crop.jpg?v=f8f12ce6b2","url":"https://letterboxd.com/film/the-color-of-pomegranates/","title":"The Color of Pomegranates (1969)","rank":484,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/r5/1v/5z/iz/dDxZSK4qXQutLMk7RsOOC2eAspu-0-125-0-187-crop.jpg?v=ec41b83d7e","url":"https://letterboxd.com/film/about-elly/","title":"About Elly (2009)","rank":485,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/5/1/2/3512-one-sings-the-other-doesn-t-0-125-0-187-crop.jpg?v=60319c6f13","url":"https://letterboxd.com/film/one-sings-the-other-doesnt/","title":"One Sings, the Other Doesn't (1977)","rank":486,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/9/6/8/6/3/2/968632-falling-in-love-like-in-movies-0-125-0-187-crop.jpg?v=4799b1e71f","url":"https://letterboxd.com/film/falling-in-love-like-in-movies/","title":"Falling in Love Like in Movies (2023)","rank":487,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/3/4/6/1/5/34615-phantom-of-the-paradise-0-125-0-187-crop.jpg?v=3c231dd1ff","url":"https://letterboxd.com/film/phantom-of-the-paradise/","title":"Phantom of the Paradise (1974)","rank":488,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/9/1/9/0/6/8/919068-hundreds-of-beavers-0-125-0-187-crop.jpg?v=374498b1c0","url":"https://letterboxd.com/film/hundreds-of-beavers/","title":"Hundreds of Beavers (2022)","rank":489,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/4/9/8/8/8/49888-mr-smith-goes-to-washington-0-125-0-187-crop.jpg?v=f0af323ad6","url":"https://letterboxd.com/film/mr-smith-goes-to-washington/","title":"Mr. Smith Goes to Washington (1939)","rank":490,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/2/4/2/2/8/5/242285-puss-in-boots-the-last-wish-0-125-0-187-crop.jpg?v=9e9109c5cd","url":"https://letterboxd.com/film/puss-in-boots-the-last-wish/","title":"Puss in Boots: The Last Wish (2022)","rank":491,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/zj/px/uu/2s/1uLswfkvy6WzjvGfw35Y7jKjxdB-0-125-0-187-crop.jpg?v=87ce94914d","url":"https://letterboxd.com/film/short-cuts/","title":"Short Cuts (1993)","rank":492,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/4/0/0/1/5/40015-in-cold-blood-0-125-0-187-crop.jpg?v=6a7f2318e8","url":"https://letterboxd.com/film/in-cold-blood/","title":"In Cold Blood (1967)","rank":493,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/sm/upload/ij/ub/so/m3/zuXMvSQq9F7H29qzuUm0qyUqw6m-0-125-0-187-crop.jpg?v=a53cafc017","url":"https://letterboxd.com/film/paddington-2/","title":"Paddington 2 (2017)","rank":494,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/1/0/4/9/2/0/6/1049206-12th-fail-0-125-0-187-crop.jpg?v=93f36b0cf3","url":"https://letterboxd.com/film/12th-fail/","title":"12th Fail (2023)","rank":495,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/5/8/8/0/6/558806-c-mon-c-mon-0-125-0-187-crop.jpg?v=edbb87ba0a","url":"https://letterboxd.com/film/cmon-cmon/","title":"C'mon C'mon (2021)","rank":496,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/5/7/5/9/8/57598-redline-0-125-0-187-crop.jpg?v=08e8add085","url":"https://letterboxd.com/film/redline/","title":"Redline (2009)","rank":497,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/1/8/3/6/8/18368-love-letter-0-125-0-187-crop.jpg?v=20ed5ef9fd","url":"https://letterboxd.com/film/love-letter/","title":"Love Letter (1995)","rank":498,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/4/6/3/4/9/46349-the-bitter-tears-of-petra-von-kant-0-125-0-187-crop.jpg?v=d9fc8d6de4","url":"https://letterboxd.com/film/the-bitter-tears-of-petra-von-kant/","title":"The Bitter Tears of Petra von Kant (1972)","rank":499,"rating":4.1},{"img":"https://a.ltrbxd.com/resized/film-poster/4/5/9/2/8/45928-a-short-film-about-killing-0-125-0-187-crop.jpg?v=760d5ce10b","url":"https://letterboxd.com/film/a-short-film-about-killing/","title":"A Short Film About Killing (1988)","rank":500,"rating":4.1}];
+
+// ── State ──────────────────────────────────────────────────────
+let score = 0;
+let highScore = parseInt(localStorage.getItem('lbxd_hs') || '0');
+let leftMovie, rightMovie;
+let gameActive = false;
+let usedIndices = new Set();
+let shownMovies = [];
+
+// ── DOM refs ───────────────────────────────────────────────────
+const leftBg = document.getElementById('left-bg');
+const rightBg = document.getElementById('right-bg');
+const leftTitle = document.getElementById('left-title');
+const leftYear = document.getElementById('left-year');
+const leftRank = document.getElementById('left-rank');
+const leftLink = document.getElementById('left-link');
+const rightTitle = document.getElementById('right-title');
+const rightYear = document.getElementById('right-year');
+const rightRankReveal = document.getElementById('right-rank-reveal');
+const rightLink = document.getElementById('right-link');
+const scoreNum = document.getElementById('score-num');
+const bestNum = document.getElementById('best-num');
+const feedbackEl = document.getElementById('feedback');
+const feedbackInner = document.getElementById('feedback-inner');
+const gameOverEl = document.getElementById('game-over');
+const finalScore = document.getElementById('final-score');
+const finalBest = document.getElementById('final-best');
+const highscoreLine = document.getElementById('highscore-line');
+const newBestEl = document.getElementById('new-best');
+const sameRankNote = document.getElementById('same-rank-note');
+const btnHigher = document.getElementById('btn-higher');
+const btnLower = document.getElementById('btn-lower');
+
+// ── Helpers ────────────────────────────────────────────────────
+function updateScoreDisplay() {
+  scoreNum.textContent = score;
+  bestNum.textContent = highScore;
+}
+
+function parseTitle(t) {
+  const m = t.match(/^(.*?)\s*\((\d{4})\)$/);
+  return m ? { name: m[1], year: m[2] } : { name: t, year: '' };
+}
+
+function randIndex(exclude) {
+  let idx;
+  const pool = MOVIES.length - usedIndices.size;
+  if (pool < 2) { usedIndices.clear(); }
+  do { idx = Math.floor(Math.random() * MOVIES.length); } while (usedIndices.has(idx) || idx === exclude);
+  return idx;
+}
+
+// ── Game Start ─────────────────────────────────────────────────
+function startGame() {
+  document.getElementById('intro').style.display = 'none';
+  gameOverEl.classList.remove('show');
+  score = 0;
+  usedIndices.clear();
+  updateScoreDisplay();
+  gameActive = true;
+
+  const li = randIndex(-1);
+  const ri = randIndex(li);
+  usedIndices.add(li);
+  usedIndices.add(ri);
+  leftMovie = MOVIES[li];
+  rightMovie = MOVIES[ri];
+  shownMovies = [leftMovie, rightMovie];
+  renderPanels(false);
+}
+
+// ── Render ─────────────────────────────────────────────────────
+function renderPanels(revealRight) {
+  // Left
+  leftBg.style.backgroundImage = `url('${leftMovie.img}')`;
+  const lp = parseTitle(leftMovie.title);
+  leftTitle.textContent = lp.name;
+  leftYear.textContent = lp.year;
+  leftRank.textContent = `#${leftMovie.rank}`;
+  leftLink.href = leftMovie.url;
+
+  // Right
+  rightBg.style.backgroundImage = `url('${rightMovie.img}')`;
+  const rp = parseTitle(rightMovie.title);
+  rightTitle.textContent = rp.name;
+  rightYear.textContent = rp.year;
+  rightLink.href = rightMovie.url;
+
+  if (revealRight) {
+    rightRankReveal.textContent = `#${rightMovie.rank}`;
+    rightRankReveal.classList.add('shown');
+  } else {
+    rightRankReveal.textContent = '';
+    rightRankReveal.classList.remove('shown');
+  }
+
+  btnHigher.disabled = false;
+  btnLower.disabled = false;
+}
+
+// ── Guess ──────────────────────────────────────────────────────
+function guess(direction) {
+  if (!gameActive) return;
+  btnHigher.disabled = true;
+  btnLower.disabled = true;
+
+  const isSame = rightMovie.rank === leftMovie.rank;
+  const isHigher = rightMovie.rank < leftMovie.rank; // lower number = higher rank
+  const isCorrect = isSame || (direction === 'higher' ? isHigher : !isHigher);
+
+  // Reveal right rank
+  rightRankReveal.textContent = `#${rightMovie.rank}`;
+  rightRankReveal.classList.add('shown');
+
+  if (isSame) {
+    showSameRankNote();
+  }
+
+  setTimeout(() => {
+    if (isCorrect) {
+      score++;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('lbxd_hs', highScore);
+        showNewBest();
+      }
+      updateScoreDisplay();
+      showFeedback('CORRECT!', 'correct');
+      setTimeout(() => {
+        hideFeedback();
+        advance();
+      }, 1100);
+    } else {
+      showFeedback('WRONG!', 'wrong');
+      setTimeout(() => {
+        hideFeedback();
+        endGame();
+      }, 1200);
+    }
+  }, 600);
+}
+
+function advance() {
+  // Right becomes new left, pick new right
+  leftMovie = rightMovie;
+  const ri = randIndex(MOVIES.indexOf(leftMovie));
+  usedIndices.add(ri);
+  rightMovie = MOVIES[ri];
+  shownMovies.push(rightMovie);
+  renderPanels(false);
+}
+
+// ── Feedback ───────────────────────────────────────────────────
+function showFeedback(text, cls) {
+  feedbackInner.textContent = text;
+  feedbackInner.className = cls;
+  feedbackEl.classList.add('show');
+}
+
+function hideFeedback() {
+  feedbackEl.classList.remove('show');
+}
+
+function showNewBest() {
+  newBestEl.classList.add('show');
+  setTimeout(() => newBestEl.classList.remove('show'), 2000);
+}
+
+function showSameRankNote() {
+  sameRankNote.classList.add('show');
+  setTimeout(() => sameRankNote.classList.remove('show'), 2500);
+}
+
+// ── Game Over ──────────────────────────────────────────────────
+function endGame() {
+  gameActive = false;
+  finalScore.textContent = score;
+  finalBest.textContent = highScore;
+  highscoreLine.textContent = score >= highScore ? `🏆 New best: ${highScore}` : `Best: ${highScore}`;
+
+  // Build the movies-seen list
+  const list = document.getElementById('movies-seen-list');
+  list.innerHTML = '';
+  shownMovies.forEach(m => {
+    const { name, year } = parseTitle(m.title);
+    const li = document.createElement('li');
+    li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:4px;padding:8px 14px;';
+    li.innerHTML = `
+      <span style="font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--gold);min-width:48px;">#${m.rank}</span>
+      <span style="flex:1;text-align:left;font-size:14px;font-weight:500;">${name}<span style="color:var(--muted);font-weight:300;margin-left:6px;">${year}</span></span>
+      <a href="${m.url}" target="_blank" style="font-size:12px;color:var(--muted);text-decoration:none;white-space:nowrap;transition:color 0.2s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--muted)'">View ↗</a>
+    `;
+    list.appendChild(li);
+  });
+
+  gameOverEl.classList.add('show');
+  updateScoreDisplay();
+}
+
+// ── Init ───────────────────────────────────────────────────────
+updateScoreDisplay();
+</script>
+</body>
+</html>
